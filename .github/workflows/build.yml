@@ -1,0 +1,58 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar proyecto Android
+        run: npm run android:prepare
+
+      - name: Versión y firma fija (para poder actualizar sin perder datos)
+        run: |
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          mkdir -p ~/.android && cp keystore/debug.keystore ~/.android/debug.keystore
+
+      - name: Compilar
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Preparar APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk MiRutina.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiRutina-apk
+          path: MiRutina.apk
+
+      - name: Publicar versión descargable
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Mi Rutina 1.0.${{ github.run_number }}
+          body: Descarga MiRutina.apk desde el móvil e instálalo.
+          files: MiRutina.apk
+          make_latest: true

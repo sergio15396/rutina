@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mi Rutina">
+<title>Mi Rutina</title>
+<link href="fonts/archivo.css" rel="stylesheet">
+<style>
+/* VOICE: calm, precise personal tool — a station timetable for one person's day.
+   IDEA: a Swiss departure board: every block of the day "departs" at its hour.
+   PICTURE: the day's timeline itself, huge hanging times, a live "now" marker.
+   COLOUR and TYPE: white / near-black, ink, one cobalt accent; Notion's traffic-light scale for compliance. Archivo expanded 800 for numerals.
+   LAYOUT: sticky tab bar; day = timeline left, checks right; stacks under 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111214,#f1f1ef);--mut:light-dark(#6b6f76,#9a9da3);
+--line:light-dark(#e3e4e6,#26272a);--soft:light-dark(#f4f5f6,#18191b);--acc:light-dark(#2440e6,#7d8fff);--acc2:light-dark(#e9ecff,#1b2050);
+--g:#1f9d55;--y:#d9a400;--o:#ef7d00;--r:#e03131}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.num{font-family:Archivo,system-ui;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:3px solid var(--ink)}
+.bar{display:flex;align-items:center;gap:12px;padding:8px max(4vw,14px);flex-wrap:wrap}
+.brand{font-stretch:112%;font-weight:800;font-size:20px;letter-spacing:-.01em;margin-right:6px}
+nav{display:flex;gap:4px;overflow-x:auto;flex:1}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:none}
+header{padding-top:var(--safe-area-inset-top,env(safe-area-inset-top))}
+@media(max-width:700px){
+  .bar{padding-left:max(16px,var(--safe-area-inset-left,env(safe-area-inset-left)));padding-right:max(16px,var(--safe-area-inset-right,env(safe-area-inset-right)))}
+  .sync{flex:1;text-align:right;font-size:12px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1.5px solid var(--line);gap:0;overflow:visible;padding:4px 4px calc(4px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))}
+  nav a{flex:1;flex-direction:column;justify-content:center;gap:2px;font-size:11px;padding:6px 2px;min-height:56px;border-radius:12px}
+  nav a.on{color:var(--acc);background:transparent}
+  nav svg{display:block}
+}
+nav a{flex:none;padding:10px 14px;border-radius:8px;text-decoration:none;color:var(--mut);font-weight:600;min-height:44px;display:flex;align-items:center}
+nav a.on{color:var(--ink);background:var(--soft)}
+.clock{font-size:22px}
+.sync{font-size:13px;color:var(--mut)}
+.notice{background:var(--acc2);color:var(--ink);padding:10px max(4vw,14px);font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 80px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0;font-stretch:112%;font-weight:800;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:20px;margin:0 0 12px;font-weight:700}
+.sub{color:var(--mut);margin:6px 0 0}
+.top{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:24px}
+.daynav{display:flex;gap:6px;align-items:center;flex:none}
+.btn{white-space:nowrap;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:600}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.ico{width:44px;padding:0;display:inline-grid;place-items:center}
+.day{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"tl hab" "tl ent" "tl not";grid-template-rows:auto auto 1fr;column-gap:clamp(20px,3vw,44px);align-items:start}
+.day>.a-tl{grid-area:tl}.day>.a-hab{grid-area:hab}.day>.a-ent{grid-area:ent}.day>.a-not{grid-area:not}.day>.a-rec{grid-area:rec}
+@media(max-width:900px){.day{grid-template-columns:minmax(0,1fr);grid-template-areas:"hab" "tl" "ent" "not";grid-template-rows:auto}}
+.hero{background:var(--ink);color:var(--bg);border-radius:18px;padding:18px 20px;margin-bottom:26px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.hero .k{font-size:13px;opacity:.7;font-weight:600}
+.hero .w{font-size:clamp(20px,3.2vw,28px);font-weight:700;line-height:1.15}
+.hero .r{font-size:clamp(30px,6vw,44px);line-height:1;text-align:right}
+.hero .prog{grid-column:1/-1;background:rgba(127,127,127,.35)}.hero .prog i{background:var(--bg)}
+.hero .nx{grid-column:1/-1;font-size:14px;opacity:.8}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{border-top:3px solid var(--ink);padding-top:14px;margin-bottom:30px}
+/* timeline */
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:clamp(84px,14vw,118px) minmax(0,1fr);min-height:60px;gap:12px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line);position:relative}
+.tl .t{font-size:clamp(22px,3vw,30px);line-height:1}
+.tl .te{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-top:4px;font-stretch:100%}
+.tl .a{font-weight:600}
+.tl .meta{font-size:13px;color:var(--mut)}
+.tl li.past .t,.tl li.past .a{color:var(--mut)}
+.tl li.now{background:var(--acc2);border-radius:10px;border-bottom-color:transparent}
+.tl li.now .t{color:var(--acc)}
+.prog{height:4px;background:var(--line);border-radius:4px;margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc)}
+.chk{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center}
+.chk.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chk svg{width:22px;height:22px}
+.bell{display:inline-flex;vertical-align:-2px;margin-left:6px;color:var(--acc)}
+/* habits */
+.habits{display:grid;gap:8px}
+.hab{display:flex;align-items:center;gap:12px;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);text-align:left;min-height:56px;width:100%}
+.hab.on{border-color:var(--ink);background:var(--soft)}
+.hab .chk{flex:none;width:34px;height:34px;border-radius:9px}
+.ring{display:flex;align-items:center;gap:14px}
+.ring svg{width:96px;height:96px;flex:none}
+.big{font-size:clamp(34px,5vw,52px);line-height:1}
+.ex{display:grid;grid-template-columns:auto minmax(0,1fr) 92px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.vid{display:inline-flex;align-items:center;min-height:32px;font-size:14px;font-weight:600;color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.ex .n{font-weight:600;line-height:1.25}.ex .s{font-size:13px;color:var(--mut)}
+.ex .chk{width:36px;height:36px;border-radius:9px}
+input[type=number],input[type=text],input[type=time],select,textarea{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);min-height:44px;font-size:16px;width:100%}
+textarea{min-height:90px;resize:vertical}
+.mood{display:flex;gap:6px;flex-wrap:wrap}
+.mood button{min-width:44px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:700}
+.mood button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .h{font-size:13px;color:var(--mut);font-weight:600;padding:0 4px}
+.cal button{aspect-ratio:1/1;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:6px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;min-height:44px}
+.cal button.today{border-color:var(--ink);border-width:2.5px}
+.cal button.out{opacity:.35}
+.cal .d{font-size:clamp(14px,2.2vw,22px)}
+.cal .p{font-size:12px;font-weight:700;color:#fff;padding:1px 6px;border-radius:6px}
+@media(max-width:520px){.cal .p{font-size:10px;padding:0 3px}.cal{gap:3px}.cal button{padding:3px;border-radius:7px}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* stats */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:30px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border-top:3px solid var(--ink);padding-top:10px}
+.kpi .l{font-size:14px;color:var(--mut)}
+.kpi .v{font-size:clamp(30px,4vw,44px);line-height:1.05}
+.kpi .c{font-size:13px;font-weight:600}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:4px 10px;align-items:center;font-size:14px}
+.row .track{grid-column:1/-1;height:10px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}
+.row .track i{position:absolute;inset:0 auto 0 0;border-radius:6px}
+.row .track b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.row .v{text-align:right;font-weight:700}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+/* settings */
+.ed{display:grid;gap:8px}
+.edr{display:grid;gap:8px;align-items:center}
+.edr.h{grid-template-columns:120px 120px minmax(0,1fr) minmax(0,210px) auto auto}
+.edr.o{grid-template-columns:minmax(0,1fr) minmax(0,220px) minmax(0,1fr) auto;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.edr.e{grid-template-columns:minmax(0,1fr) 150px auto;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.edr.e input[data-f=ex-v]{grid-column:1/-1;order:5}
+.edr.s{grid-template-columns:minmax(0,1fr) auto}
+@media(max-width:700px){.edr.h{grid-template-columns:1fr 1fr auto auto;padding-bottom:10px;border-bottom:1px solid var(--line)}.edr.h .wide{grid-column:1/-1;order:-1}.edr.h select{grid-column:1/-1;order:5}.edr.o{grid-template-columns:1fr 1fr}.edr.o .wide{grid-column:1/-1}.edr.e{grid-template-columns:1fr auto}.edr.e .wide{grid-column:1/-1}}
+.tog{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:14px}
+.tog input{width:22px;height:22px;accent-color:var(--acc)}
+.del{color:var(--r)}
+.hint{font-size:14px;color:var(--mut)}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:end}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+/* alarm overlay */
+.empty{color:var(--mut);padding:14px 0}
+.objs{display:grid;gap:18px}.obj{display:grid;gap:4px}
+.ost{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}.ost .num{font-size:26px;margin-right:4px}
+.rsug-unused{display:grid;gap:2px;width:100%;text-align:left;background:var(--soft);border:0;border-radius:12px;padding:12px 14px;margin-bottom:8px;min-height:56px}
+.rsug small{color:var(--mut);font-size:13px}
+.learn{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;border-top:3px solid var(--ink);padding:14px 0 18px}
+.big2{font-size:30px;margin-right:4px}.dots{display:flex;gap:6px;flex-wrap:wrap}.dots i{width:14px;height:14px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--acc)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.rcard{display:grid;gap:6px;align-content:start;text-align:left;background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:16px;min-height:150px}
+@media(max-width:600px){.rcard{min-height:0;padding:12px 14px}.rgrid{gap:8px}}
+.rcard:hover{border-color:var(--ink)}.rcard b{font-size:18px;line-height:1.25}.rp{font-weight:600;font-size:14px}.rt{font-size:14px;color:var(--acc)}.rc{font-size:13px;color:var(--g);font-weight:700}
+.prot{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr);gap:18px 28px;align-items:end;border-top:3px solid var(--ink);padding:16px 0 18px}
+@media(max-width:800px){.prot{grid-template-columns:minmax(0,1fr)}}
+.pbig{font-size:clamp(40px,7vw,56px);line-height:1;margin:4px 0}.pmid{font-size:30px;margin:4px 0 8px}.pmid .hint{font-size:16px;font-weight:600}
+.pt{height:12px;background:var(--soft);border-radius:8px;position:relative;overflow:hidden}.pt i{position:absolute;inset:0 auto 0 0;border-radius:8px}
+.pset{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ejs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}.ej{display:grid;gap:6px;align-content:start}
+.ejr{display:flex;justify-content:space-between;gap:10px;text-align:left;background:var(--soft);border:0;border-radius:10px;padding:10px 12px;min-height:44px;font-size:15px}
+.meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px;border-top:3px solid var(--ink);padding-top:14px}
+@media(max-width:600px){.meters{grid-template-columns:minmax(0,1fr)}}
+.mv{font-size:clamp(34px,6vw,48px);line-height:1.05;margin:4px 0 8px}.mv span{font-size:16px;color:var(--mut);font-weight:600}
+.msg{font-size:17px;font-weight:600;margin:12px 0 26px}
+.flist{display:grid;margin-bottom:8px}.fi{display:grid;grid-template-columns:minmax(0,1fr) auto auto 44px;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.fi .num{font-size:15px;font-stretch:100%;font-weight:600}
+.h3{font-size:16px;margin:18px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{min-height:44px;padding:6px 12px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);font-size:14px;font-weight:600}
+.chip small{color:var(--mut);font-weight:500;margin-left:4px}.chip:active{background:var(--soft)}
+.otro{margin-top:14px}.otro summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.ofrm{display:grid;grid-template-columns:minmax(0,1fr) 100px 120px auto;gap:8px;margin-top:6px}
+@media(max-width:600px){.ofrm{grid-template-columns:1fr 1fr}.ofrm #fn{grid-column:1/-1}.ofrm .btn{grid-column:1/-1}}
+.alist{display:grid;max-height:min(70vh,640px);overflow-y:auto;border-top:1px solid var(--line)}
+.fo{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.alb{display:grid;gap:2px;text-align:left;background:none;border:0;padding:4px 0;min-height:44px}
+.an{font-weight:600}.ap{font-size:14px}.a100{font-size:12.5px;color:var(--mut)}
+.addb{font-size:22px;font-weight:600;color:var(--acc);border-color:var(--acc)}
+.ag{grid-column:1/-1;display:flex;gap:8px;align-items:end}.ag .f{flex:1}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--acc2);color:var(--acc);vertical-align:1px}
+.dif{font-weight:700}.d-facil{color:var(--g)}.d-media{color:var(--o)}.d-elaborada{color:var(--r)}
+.scroll1{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.scroll1 .btn{flex:none}
+.res{background:var(--soft);border-radius:16px;padding:16px 18px;margin-top:20px}.res ul{margin:0;padding-left:20px;display:grid;gap:8px}
+input[type=search]{border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);min-height:44px;font-size:16px;width:100%}
+.subnav{display:flex;gap:4px;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:18px;overflow-x:auto}
+.subnav button{flex:1;min-height:44px;border:0;background:none;border-radius:10px;font-weight:700;color:var(--mut);white-space:nowrap;padding:0 10px}
+@media(max-width:420px){.subnav button{font-size:14.5px;padding:0 6px}}
+.subnav button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.sbar{position:sticky;top:var(--hdr,62px);z-index:5;background:var(--bg);padding:6px 0 10px}
+.sbar input{font-size:17px;min-height:50px;border-width:2px}
+#snack{position:fixed;left:50%;bottom:calc(84px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom)));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:14px;font-weight:600;z-index:70;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px)}
+#snack.on{opacity:1;transform:translate(-50%,0)}
+@media(min-width:701px){#snack{bottom:24px}}
+.cform{max-width:640px}.cfoto{display:grid;gap:10px;margin-top:12px}
+.cfoto img{width:100%;max-height:340px;object-fit:cover;border-radius:14px;display:block;background:var(--soft)}
+.nofoto{display:grid;place-items:center;min-height:120px;border:2px dashed var(--line);border-radius:14px;color:var(--mut);font-size:14px}
+.fbtns{display:flex;gap:8px;flex-wrap:wrap}.fbtns .btn{display:inline-flex;align-items:center;cursor:pointer}
+.rate{display:flex;gap:6px;margin-top:6px}.rate button{width:48px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:24px;color:var(--line);line-height:1}
+.rate button.on{color:#f0a500;border-color:#f0a500}
+.st i{font-style:normal;color:var(--line);font-size:16px;letter-spacing:1px}.st i.on{color:#f0a500}
+.rv{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.centry{display:grid;grid-template-rows:auto 1fr;text-align:left;padding:0;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}
+.centry .ph{display:block;aspect-ratio:4/3;background:var(--soft)}.centry .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.centry .ph.nofoto{border:0;border-radius:0;min-height:0}
+.cb{display:grid;gap:4px;padding:12px 14px}.cc{font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rcard{position:relative}.rcard.done{border-color:color-mix(in srgb,var(--g) 55%,var(--line))}
+.tick{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;line-height:1}
+.rcard.done b{padding-right:30px}
+.rph{display:block;margin:14px 0 4px;border-radius:16px;overflow:hidden;aspect-ratio:16/9;background:var(--soft);max-width:760px}.rph img{width:100%;height:100%;object-fit:cover;display:block}
+.chosen{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:4px;color:var(--ink)}
+.chosen>span{flex:1;display:grid;min-width:160px}
+.pklist{display:grid;gap:6px;max-height:340px;overflow-y:auto;margin-top:8px}
+.pk{display:grid;gap:2px;text-align:left;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;min-height:48px}
+.pick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.ofrm2{display:flex;gap:8px;margin-top:6px}.ofrm2 input{flex:1}
+.fi.ri{grid-template-columns:minmax(0,1fr) 80px 28px 44px}.rg{min-height:40px;padding:6px 8px;text-align:right}
+.lead{font-size:18px;max-width:70ch;margin:0 0 18px}
+.tec{background:var(--acc2);border-radius:16px;padding:16px 18px;max-width:760px;margin-top:6px}.tec b{display:block;font-size:19px;margin:2px 0 6px}.tec p{margin:0}
+.ing{margin:0;padding-left:20px;display:grid;gap:6px}.steps{margin:0;padding-left:22px;display:grid;gap:10px}
+.toasts{position:fixed;z-index:60;left:50%;transform:translateX(-50%);top:calc(12px + var(--safe-area-inset-top,env(safe-area-inset-top)));width:min(440px,calc(100% - 24px));display:grid;gap:8px}
+.toast{display:flex;align-items:stretch;background:var(--ink);color:var(--bg);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden}
+.toast .tb{flex:1;display:flex;gap:14px;align-items:center;text-align:left;background:none;border:0;color:inherit;padding:12px 14px;min-height:64px}
+.toast .tb .num{font-size:22px}.toast b{display:block;line-height:1.25}.toast small{display:block;opacity:.7;font-size:13px}
+.toast .tx{background:none;border:0;color:inherit;opacity:.7;width:48px;font-size:16px}
+@media(prefers-reduced-motion:no-preference){.toast{animation:pop .3s ease-out}}
+@keyframes pop{from{transform:translateY(-10px) scale(.97);opacity:0}}
+@media(max-width:700px){nav a{flex:1;flex-direction:column;justify-content:center;gap:2px;font-size:11px;padding:6px 2px;min-height:56px;border-radius:12px}nav a.on{color:var(--acc);background:transparent}
+.sync{font-size:0}.sync::after{content:attr(data-s);font-size:12px}.notice{font-size:13px;padding:8px 16px}
+.top{flex-wrap:wrap;align-items:flex-start}.top .sub.dup{display:none}.daynav .btn{min-height:40px}.daynav .ico{width:40px}
+main{padding:16px max(16px,var(--safe-area-inset-left,env(safe-area-inset-left))) calc(110px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))}h1{font-size:28px}.top{margin-bottom:16px;gap:12px}.hero{margin-bottom:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <span class="brand">Mi Rutina</span>
+    <nav id="nav">
+      <a href="#dia" data-v="dia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Hoy</span></a>
+      <a href="#calendario" data-v="calendario"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></a>
+      <a href="#progreso" data-v="progreso"><svg viewBox="0 0 24 24"><path d="M4 19h16M6.5 15l4-4.5 3 3 5-6"/></svg><span>Progreso</span></a>
+      <a href="#recetas" data-v="recetas"><svg viewBox="0 0 24 24"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 7c0-1.5 1-1.5 1-3M12 7c0-1.5 1-1.5 1-3M16 7c0-1.5 1-1.5 1-3"/></svg><span>Comida</span></a>
+      <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><span>Ajustes</span></a>
+    </nav>
+    <span class="sync" id="sync">Cargando…</span>
+    <span class="clock num" id="clock"></span>
+  </div>
+  <div class="notice" id="sndNote" hidden>Toca cualquier parte de la página para activar el sonido de los avisos.</div>
+</header>
+<main id="app"><p class="empty">Cargando tu rutina…</p></main>
+<div id="ovl"></div>
+
+<script>
+{
+/* ---------- datos de partida (de tu Notion) ---------- */
+const SEED = {
+  horario: [
+    ["08:00","08:30","Desayuno"],["08:30","10:00","Ejercicio en casa"],["10:00","10:30","Ducha y cuidado personal"],
+    ["10:30","14:00","Trabajo, proyectos y aprendizaje"],["14:00","14:30","Comida"],["14:30","20:00","Descanso, proyectos y ocio productivo"],
+    ["20:00","20:30","Cena"],["20:30","00:00","Trabajo creativo y ocio tranquilo"]],
+  habitos: ["He dormido 7–8 h","He tomado máx. 1 Monster","He seguido el entreno","Me he lavado los dientes tras comer",
+    "Me he lavado los dientes tras cenar","He ordenado mi espacio","He avanzado en proyectos","No me he mordido las uñas","He estudiado el nuevo idioma"],
+  entreno: {
+    Lunes:[["Press con mancuernas (banco o suelo)","4 × 8–12 · 90 s"],["Fondos entre sillas","3 × 10–12 · 60 s"],["Press militar con mancuernas o barra","4 × 8–12 · 90 s"],["Extensiones de tríceps por encima de la cabeza","3 × 12–15 · 60 s"],["Elevaciones laterales con mancuernas","3 × 12–15 · 60 s"]],
+    Martes:[["Sentadillas con barra o peso corporal","4 × 8–12 · 90 s"],["Sentadillas búlgaras con mancuernas","3 × 12 por pierna · 60 s"],["Peso muerto con mancuernas o barra","4 × 8–12 · 90 s"],["Puente de glúteos","3 × 15 · 60 s"],["Gemelos de pie","3 × 20 · 60 s"]],
+    "Miércoles":[["Remo con mancuerna a una mano","4 × 8–12 por brazo · 90 s"],["Remo con barra","4 × 8–12 · 90 s"],["Curl de bíceps con mancuernas","3 × 12–15 · 60 s"],["Curl martillo","3 × 12–15 · 60 s"],["Plancha lateral","3 × 30 s por lado"]],
+    Jueves:[["Caminata rápida o trote suave","30–40 min"],["Estiramientos y movilidad articular","10–15 min"]],
+    Viernes:[["Press con barra o mancuernas (banco o suelo)","4 × 8–12 · 90 s"],["Press militar con barra","4 × 8–12 · 90 s"],["Fondos entre sillas","3 × 10–12 · 60 s"],["Elevaciones laterales con mancuernas","3 × 12–15 · 60 s"],["Extensiones de tríceps con mancuerna","3 × 12–15 · 60 s"]],
+    "Sábado":[["Sentadillas con barra o mancuernas","4 × 8–12 · 90 s"],["Zancadas alternas con mancuernas","3 × 12 por pierna · 60 s"],["Peso muerto rumano","4 × 8–12 · 90 s"],["Crunch abdominal","4 × 20 · 30–45 s"],["Elevación de piernas tumbado","3 × 15 · 30–45 s"]],
+    Domingo:[]
+  },
+  objetivos: [["Completar la rutina de hipertrofia", /entreno|ejercicio/i],["Aprender un idioma nuevo", /idioma/i]]
+};
+const VID = {"Elevación de piernas tumbado":"JB2oyawG9KI","Curl de bíceps con mancuernas":"ykJmrZ5v0Oo","Remo con barra":"vT2GjY_Umpw",
+  "Press con barra o mancuernas (banco o suelo)":"VmB1G1K7v94","Press con mancuernas (banco o suelo)":"VmB1G1K7v94","Gemelos de pie":"YMmgqO8Jo-k","Puente de glúteos":"1f8yoFFk9Z0",
+  "Zancadas alternas con mancuernas":"QOVaHwm-Q6U","Elevaciones laterales con mancuernas":"3VcKaXpzqRo","Press militar con barra":"2yjwXTZQDDI",
+  "Extensiones de tríceps por encima de la cabeza":"6SS0gG8tX6Y","Extensiones de tríceps con mancuerna":"6SS0gG8tX6Y","Peso muerto con mancuernas o barra":"ytGaGIn3SjE",
+  "Sentadillas con barra o peso corporal":"aclHkVaku9U","Sentadillas con barra o mancuernas":"aclHkVaku9U","Fondos entre sillas":"6kALZikXxLc",
+  "Press militar con mancuernas o barra":"QyQ6V6X7VxY","Remo con mancuerna a una mano":"pYcpY20QaE8","Plancha lateral":"K2VljzCC16g","Curl martillo":"zC3nLlEvin4",
+  "Crunch abdominal":"Xyd_fa5zoEU","Sentadillas búlgaras con mancuernas":"2C-uNgKwPLE","Peso muerto rumano":"2SHsk9AzdjA"};
+function videoUrl(x){
+  if (x.v && /^https:\/\//.test(x.v)) return {u: x.v, own: true};
+  if (VID[x.n]) return {u: "https://www.youtube.com/watch?v=" + VID[x.n], own: true};
+  return {u: "https://www.youtube.com/results?search_query=" + encodeURIComponent("cómo hacer " + x.n), own: false};
+}
+const RECETAS = [{"id": "tortilla-francesa-de-jamon-york-con-pan", "n": "Tortilla francesa de jamón york con pan", "tipo": "Desayuno", "dif": "Fácil", "min": 8, "prot": 30, "kcal": 415, "ing": ["3 huevos", "2 lonchas de jamón york", "1 rebanada de pan", "1 cucharadita de aceite", "Sal"], "pasos": ["Bate los huevos con un tenedor y una pizca de sal.", "Calienta la sartén con el aceite a fuego medio.", "Echa el huevo y, cuando empiece a cuajar, pon el jamón en el centro y dobla la tortilla.", "Sírvela con el pan."], "tec": {"t": "Fuego medio, no fuerte", "txt": "Con el fuego al máximo la tortilla se quema por fuera antes de hacerse por dentro. A fuego medio queda dorada y jugosa."}}, {"id": "tostadas-de-pavo-y-queso-fresco", "n": "Tostadas de pavo y queso fresco", "tipo": "Desayuno", "dif": "Fácil", "min": 5, "prot": 31, "kcal": 420, "ing": ["2 rebanadas de pan", "80 g de pechuga de pavo en lonchas", "60 g de queso fresco", "½ tomate", "Un chorrito de aceite", "Sal"], "pasos": ["Tuesta el pan.", "Ponle rodajas de tomate, el aceite y sal.", "Encima, el queso en lonchas y el pavo."], "tec": {"t": "Compra fiambre de verdad", "txt": "Mira la etiqueta: busca \"pechuga de pavo\" con más de un 80 % de carne. Los fiambres baratos llevan fécula y poca proteína."}}, {"id": "batido-de-platano-avena-y-leche", "n": "Batido de plátano, avena y leche", "tipo": "Desayuno", "dif": "Fácil", "min": 5, "prot": 37, "kcal": 580, "ing": ["300 ml de leche", "150 g de skyr", "40 g de copos de avena", "1 plátano", "1 cucharada de crema de cacahuete"], "pasos": ["Pon la leche y el skyr en el vaso de la batidora.", "Añade la avena, el plátano en trozos y la crema de cacahuete.", "Bate hasta que no queden grumos."], "tec": {"t": "Primero lo líquido", "txt": "Con la leche abajo la batidora gira libre y no se atasca."}}, {"id": "yogur-proteico-con-platano-y-avena", "n": "Yogur proteico con plátano y avena", "tipo": "Desayuno", "dif": "Fácil", "min": 2, "prot": 22, "kcal": 315, "ing": ["1 skyr (150 g)", "1 plátano", "30 g de copos de avena", "Canela"], "pasos": ["Pon el skyr en un bol.", "Añade el plátano en rodajas, la avena y canela."], "tec": {"t": "Lee las etiquetas de yogur", "txt": "Un yogur normal tiene unos 4 g de proteína; un skyr o un yogur proteico, 15–20 g."}}, {"id": "porridge-de-avena-con-platano", "n": "Porridge de avena con plátano", "tipo": "Desayuno", "dif": "Fácil", "min": 8, "prot": 16, "kcal": 410, "ing": ["50 g de copos de avena", "250 ml de leche", "1 plátano", "Canela y una pizca de sal"], "pasos": ["Pon la avena, la leche y la sal en un cazo a fuego medio.", "Remueve 4–5 minutos hasta que espese.", "Sírvelo con el plátano en rodajas y canela."], "tec": {"t": "Remover para que no se pegue", "txt": "La avena suelta almidón y se pega al fondo si la dejas sola. Remueve y baja el fuego cuando empiece a borbotear."}}, {"id": "tortitas-de-avena-y-platano", "n": "Tortitas de avena y plátano", "tipo": "Desayuno", "dif": "Media", "min": 15, "prot": 23, "kcal": 535, "ing": ["50 g de copos de avena", "2 huevos", "1 plátano maduro", "Un chorro de leche", "Unas gotas de aceite", "Miel para servir"], "pasos": ["Tritura la avena, los huevos, el plátano y la leche hasta tener una masa espesa.", "Calienta una sartén antiadherente a fuego medio con unas gotas de aceite y extiéndelo con papel.", "Echa un cucharón de masa por tortita.", "Dale la vuelta cuando salgan burbujas en la superficie, y 1 minuto más.", "Sírvelas con un hilo de miel."], "tec": {"t": "Las burbujas avisan", "txt": "Cuando la superficie se llena de burbujas que se quedan abiertas, la base ya está hecha y la tortita aguanta la vuelta."}}, {"id": "huevos-revueltos-con-jamon-serrano", "n": "Huevos revueltos con jamón serrano", "tipo": "Desayuno", "dif": "Fácil", "min": 8, "prot": 33, "kcal": 455, "ing": ["3 huevos", "30 g de jamón serrano", "1 rebanada de pan", "1 cucharadita de aceite"], "pasos": ["Bate los huevos con un tenedor (sin sal: el jamón ya es salado).", "Sartén a fuego medio-bajo con el aceite y echa los huevos.", "Remueve despacio con una espátula y retíralos cuando aún estén un poco húmedos.", "Añade el jamón troceado por encima y sirve con el pan tostado."], "tec": {"t": "Sacarlos antes de tiempo", "txt": "El huevo sigue cuajándose con su propio calor. Si lo sacas cuando aún brilla, en el plato queda perfecto."}}, {"id": "avena-de-la-noche-con-skyr-y-fresas", "n": "Avena de la noche con skyr y fresas", "tipo": "Desayuno", "dif": "Fácil", "min": 5, "prot": 27, "kcal": 360, "ing": ["50 g de copos de avena", "150 g de skyr", "100 ml de leche", "Un puñado de fresas"], "pasos": ["Mezcla en un tarro la avena, el skyr y la leche.", "Tapa y déjalo en la nevera toda la noche.", "Por la mañana añade las fresas en trozos."], "tec": {"t": "Se hace mientras duermes", "txt": "La avena absorbe el líquido en frío y por la mañana está blanda, sin cocinar nada."}}, {"id": "tostada-de-aguacate-con-huevo-poche", "n": "Tostada de aguacate con huevo poché", "tipo": "Desayuno", "dif": "Elaborada", "min": 12, "prot": 20, "kcal": 395, "ing": ["1 rebanada gruesa de pan", "½ aguacate", "2 huevos muy frescos", "Un chorrito de vinagre, sal y pimienta"], "pasos": ["Pon agua a calentar con el vinagre hasta que tiemble sin llegar a hervir.", "Casca cada huevo en un vaso y deslízalo despacio en el agua.", "Cuécelos 3 minutos y sácalos con una espumadera.", "Tuesta el pan, aplasta el aguacate encima con sal y pon los huevos."], "tec": {"t": "Agua que tiembla, no que hierve", "txt": "Si el agua hierve fuerte, la clara se deshace en hilos. Con el agua apenas moviéndose, el huevo queda recogido."}}, {"id": "shakshuka-huevos-en-salsa-de-tomate", "n": "Shakshuka (huevos en salsa de tomate)", "tipo": "Desayuno", "dif": "Elaborada", "min": 25, "prot": 28, "kcal": 540, "ing": ["3 huevos", "200 g de tomate triturado", "½ pimiento rojo", "½ cebolla", "1 cucharada de aceite", "Un trozo de pan", "Comino, pimentón y sal"], "pasos": ["Pocha la cebolla y el pimiento picados con el aceite 8 minutos a fuego medio.", "Añade el comino y el pimentón, remueve unos segundos y echa el tomate. Cocina 10 minutos.", "Haz tres huecos en la salsa y casca un huevo en cada uno.", "Tapa y deja 5–6 minutos hasta que la clara esté blanca y la yema líquida. Moja con pan."], "tec": {"t": "Pochar la verdura", "txt": "Pochar es cocinar a fuego suave hasta que la verdura está blanda y dulce. Da mucho más sabor que echarla cruda en la salsa."}}, {"id": "bocadillo-de-tortilla-francesa", "n": "Bocadillo de tortilla francesa", "tipo": "Desayuno", "dif": "Fácil", "min": 8, "prot": 23, "kcal": 430, "ing": ["¼ de barra de pan", "2 huevos", "1 loncha de queso", "1 cucharadita de aceite"], "pasos": ["Haz una tortilla francesa con los dos huevos.", "Dóblala al tamaño del pan.", "Abre el pan, pon la tortilla y el queso encima, que se funde con el calor."], "tec": {"t": "Tortilla al tamaño del pan", "txt": "Usa una sartén pequeña o dóblala en tres: así no se sale del bocadillo."}}, {"id": "crepes-de-claras-y-avena-con-queso-fresc", "n": "Crepes de claras y avena con queso fresco", "tipo": "Desayuno", "dif": "Media", "min": 15, "prot": 32, "kcal": 340, "ing": ["150 g de claras", "40 g de copos de avena", "1 tarrina de queso fresco batido", "1 cucharadita de miel", "Fresas"], "pasos": ["Tritura las claras con la avena hasta que quede líquido.", "Sartén antiadherente a fuego medio: echa la mitad y mueve la sartén para que cubra el fondo.", "Cuando se despegue el borde, dale la vuelta 30 segundos. Repite con el resto.", "Rellena con el queso batido mezclado con la miel y las fresas."], "tec": {"t": "Una capa fina", "txt": "Echa poca masa y gira la sartén enseguida: la crepe debe quedar fina. Si es gruesa, se rompe al darle la vuelta."}}, {"id": "skyr-con-nueces-y-miel", "n": "Skyr con nueces y miel", "tipo": "Desayuno", "dif": "Fácil", "min": 2, "prot": 20, "kcal": 255, "ing": ["150 g de skyr", "Un puñadito de nueces", "1 cucharadita de miel"], "pasos": ["Pon el skyr en un bol.", "Añade las nueces partidas y la miel."], "tec": {"t": "Pocas nueces bastan", "txt": "Las nueces tienen muchas calorías: un puñadito da sabor y textura sin pasarte."}}, {"id": "pan-con-tomate-y-jamon-serrano", "n": "Pan con tomate y jamón serrano", "tipo": "Desayuno", "dif": "Fácil", "min": 5, "prot": 19, "kcal": 365, "ing": ["⅓ de barra de pan", "½ tomate maduro", "1 cucharadita de aceite", "40 g de jamón serrano"], "pasos": ["Abre el pan y tuéstalo.", "Frota el tomate cortado por la mitad sobre el pan caliente.", "Añade el aceite y el jamón."], "tec": {"t": "Frotar en caliente", "txt": "El pan recién tostado está áspero y absorbe la pulpa del tomate, dejando la piel fuera."}}, {"id": "tortilla-de-claras-con-espinacas-y-queso", "n": "Tortilla de claras con espinacas y queso fresco", "tipo": "Desayuno", "dif": "Media", "min": 12, "prot": 31, "kcal": 380, "ing": ["4 claras", "1 huevo", "Un puñado de espinacas", "50 g de queso fresco", "1 rebanada de pan", "1 cucharadita de aceite"], "pasos": ["Saltea las espinacas 1 minuto en la sartén con el aceite y sácalas.", "Bate las claras con el huevo y sal, y échalas a fuego medio-bajo.", "Cuando cuajen los bordes, pon las espinacas y el queso en una mitad y dobla.", "Sírvela con el pan."], "tec": {"t": "Las claras se secan rápido", "txt": "La clara sola se pone gomosa si se pasa. Un huevo entero en la mezcla la hace más jugosa."}}, {"id": "huevos-al-plato-con-tomate-y-jamon", "n": "Huevos al plato con tomate y jamón", "tipo": "Desayuno", "dif": "Media", "min": 20, "prot": 30, "kcal": 435, "ing": ["2 huevos", "80 g de tomate frito", "30 g de jamón serrano", "Un puñado de guisantes congelados", "Pan para mojar"], "pasos": ["Enciende el horno a 200 ºC.", "Pon en una cazuelita de barro o fuente pequeña el tomate, los guisantes y el jamón.", "Casca los huevos encima.", "Hornea 10–12 minutos, hasta que la clara esté cuajada y la yema líquida."], "tec": {"t": "El horno cuaja por arriba y por abajo", "txt": "En el horno el huevo se hace por todos lados a la vez, sin darle la vuelta."}}, {"id": "batido-de-cacao-y-cacahuete", "n": "Batido de cacao y cacahuete", "tipo": "Desayuno", "dif": "Fácil", "min": 5, "prot": 33, "kcal": 470, "ing": ["300 ml de leche", "150 g de skyr", "1 cucharada de cacao puro", "1 cucharada de crema de cacahuete", "1 plátano"], "pasos": ["Pon todo en la batidora, primero la leche.", "Bate hasta que esté liso."], "tec": {"t": "Cacao puro, no soluble", "txt": "El cacao puro (desgrasado) da sabor a chocolate sin el azúcar del cacao soluble. El plátano ya lo endulza."}}, {"id": "muffins-de-huevo-y-verduras", "n": "Muffins de huevo y verduras", "tipo": "Desayuno", "dif": "Media", "min": 30, "prot": 31, "kcal": 290, "ing": ["2 huevos", "60 g de claras", "Un trozo de pimiento", "Unas hojas de espinacas", "30 g de pavo en lonchas", "Un poco de queso rallado"], "pasos": ["Enciende el horno a 180 ºC.", "Bate los huevos y las claras con sal y mezcla con el pimiento, las espinacas y el pavo picados.", "Reparte en moldes de magdalena (mejor de silicona) y pon el queso encima.", "Hornea 18–20 minutos. Se guardan 4 días en la nevera."], "tec": {"t": "Cocina para varios días", "txt": "Haz 12 de golpe: tienes desayunos de proteína para toda la semana, solo calentar 30 segundos."}}, {"id": "tortitas-proteicas-con-whey", "n": "Tortitas proteicas con whey", "tipo": "Desayuno", "dif": "Media", "min": 15, "prot": 39, "kcal": 415, "ing": ["40 g de copos de avena", "1 cacito de proteína whey", "1 huevo", "80 ml de leche", "Frutos rojos para servir"], "pasos": ["Tritura la avena, la proteína, el huevo y la leche.", "Haz las tortitas en una sartén antiadherente a fuego medio-bajo, dándoles la vuelta cuando salgan burbujas.", "Sírvelas con los frutos rojos."], "tec": {"t": "Fuego más bajo con proteína", "txt": "La proteína en polvo se quema antes que la harina: baja un punto el fuego."}, "sup": true}, {"id": "requeson-con-fresas-y-almendras", "n": "Requesón con fresas y almendras", "tipo": "Desayuno", "dif": "Fácil", "min": 3, "prot": 28, "kcal": 355, "ing": ["200 g de requesón", "Un bol de fresas", "Unas almendras", "Un hilo de miel"], "pasos": ["Pon el requesón en un bol.", "Añade las fresas troceadas, las almendras y la miel."], "tec": {"t": "Requesón, el gran olvidado", "txt": "Tiene tanta proteína como el cottage y es más suave. Se encuentra en la zona de quesos frescos."}}, {"id": "huevos-cocidos-para-tener-en-la-nevera", "n": "Huevos cocidos para tener en la nevera", "tipo": "Picoteo", "dif": "Fácil", "min": 12, "prot": 14, "kcal": 160, "ing": ["2 huevos (haz 6 de golpe)", "Sal"], "pasos": ["Pon agua a hervir en un cazo.", "Cuando hierva, mete los huevos con cuidado con una cuchara.", "Cuenta 10 minutos.", "Pásalos a agua muy fría y guárdalos en la nevera: aguantan una semana con cáscara."], "tec": {"t": "Agua fría al final", "txt": "Corta la cocción para que la yema no se ponga verdosa y hace que se pelen mucho más fácil."}}, {"id": "queso-cottage-con-fruta-y-nueces", "n": "Queso cottage con fruta y nueces", "tipo": "Picoteo", "dif": "Fácil", "min": 3, "prot": 25, "kcal": 385, "ing": ["200 g de queso cottage", "1 pera o manzana", "Unas nueces"], "pasos": ["Pon el cottage en un bol.", "Añade la fruta en trozos y las nueces."], "tec": {"t": "Dulce con salado", "txt": "El cottage es un poco salado y la fruta dulce: la mezcla funciona aunque solo no te guste."}}, {"id": "bocadillo-de-atun-tomate-y-queso", "n": "Bocadillo de atún, tomate y queso", "tipo": "Picoteo", "dif": "Fácil", "min": 5, "prot": 23, "kcal": 320, "ing": ["¼ de barra de pan", "1 lata de atún al natural", "1 loncha de queso", "Unas rodajas de tomate", "Unas gotas de aceite"], "pasos": ["Abre el pan y pon el tomate con unas gotas de aceite.", "Añade el atún escurrido y el queso."], "tec": {"t": "Atún al natural", "txt": "El atún en aceite tiene casi el doble de calorías con la misma proteína."}}, {"id": "skyr-con-frutos-rojos-y-granola-casera", "n": "Skyr con frutos rojos y granola casera", "tipo": "Picoteo", "dif": "Elaborada", "min": 30, "prot": 27, "kcal": 305, "ing": ["200 g de skyr", "100 g de frutos rojos", "Granola: 20 g de avena por ración", "… unas almendras picadas", "… y un poco de miel"], "pasos": ["Granola (para 6 raciones): mezcla 120 g de avena, 40 g de almendras picadas, 2 cucharadas de miel y canela.", "Extiéndela en una bandeja con papel y hornéala a 160 ºC unos 20 minutos, removiendo a mitad.", "Déjala enfriar sin tocar: se pone crujiente al enfriarse. Guárdala en un tarro.", "Sirve el skyr con los frutos rojos y un puñado de granola."], "tec": {"t": "Tostar a fuego moderado", "txt": "A 160 ºC la avena se tuesta despacio. A más temperatura el borde se quema antes de que se seque el centro."}}, {"id": "hummus-casero-con-crudites", "n": "Hummus casero con crudités", "tipo": "Picoteo", "dif": "Media", "min": 10, "prot": 13, "kcal": 340, "ing": ["120 g de garbanzos cocidos", "1 cucharada de tahini (pasta de sésamo)", "Zumo de ½ limón", "1 cucharadita de aceite", "1 zanahoria", "½ pepino", "1 diente de ajo pequeño, sal y agua fría"], "pasos": ["Tritura los garbanzos con el tahini, el limón, el ajo y la sal.", "Con la batidora en marcha, añade agua fría poco a poco hasta que quede cremoso.", "Prueba: si está soso, más limón o sal.", "Sirve con el aceite por encima y la zanahoria y el pepino en bastones."], "tec": {"t": "Ajustar con sal y ácido", "txt": "Cuando algo sabe \"plano\" casi siempre le falta sal o limón. Añade poco, prueba y repite."}}, {"id": "batido-de-fresas-y-skyr", "n": "Batido de fresas y skyr", "tipo": "Picoteo", "dif": "Fácil", "min": 5, "prot": 24, "kcal": 235, "ing": ["150 g de skyr", "200 ml de leche", "150 g de fresas (o congeladas)"], "pasos": ["Pon la leche, el skyr y las fresas en la batidora.", "Bate hasta que esté liso. Con fresas congeladas sale tipo granizado."], "tec": {"t": "Fruta congelada", "txt": "La fruta congelada enfría y espesa el batido sin necesidad de hielo."}}, {"id": "batido-de-whey-con-platano", "n": "Batido de whey con plátano", "tipo": "Picoteo", "dif": "Fácil", "min": 3, "prot": 35, "kcal": 360, "ing": ["1 cacito de proteína whey", "300 ml de leche", "1 plátano"], "pasos": ["Pon la leche en la batidora o en una coctelera.", "Añade la proteína y el plátano y bate."], "tec": {"t": "Comida, no magia", "txt": "La proteína en polvo es solo una forma cómoda de tomar proteína de leche: útil si no llegas con la comida, no imprescindible."}, "sup": true}, {"id": "bizcocho-de-taza-de-chocolate-al-microon", "n": "Bizcocho de taza de chocolate al microondas", "tipo": "Picoteo", "dif": "Media", "min": 5, "prot": 20, "kcal": 305, "ing": ["30 g de copos de avena (o harina de avena)", "1 huevo", "½ yogur proteico", "1 cucharada de cacao puro", "1 cucharadita de miel", "½ cucharadita de levadura química"], "pasos": ["Tritura la avena hasta que sea harina.", "Mézclala en una taza grande con el huevo, el yogur, el cacao, la miel y la levadura.", "Microondas a máxima potencia 90 segundos.", "Si el centro está crudo, 15 segundos más."], "tec": {"t": "La levadura química", "txt": "Es la que viene en sobres (tipo Royal). Hace que la masa suba con el calor sin tener que esperar."}}, {"id": "arroz-con-leche", "n": "Arroz con leche", "tipo": "Picoteo", "dif": "Elaborada", "min": 45, "prot": 12, "kcal": 290, "ing": ["30 g de arroz redondo", "300 ml de leche", "1 cucharada de azúcar", "1 rama de canela, piel de limón y canela en polvo"], "pasos": ["Pon la leche con la canela y la piel de limón a calentar.", "Cuando empiece a hervir, echa el arroz y baja el fuego al mínimo.", "Remueve a menudo durante 35–40 minutos, hasta que esté cremoso.", "Añade el azúcar al final, quita la canela y el limón y deja enfriar. Canela en polvo por encima."], "tec": {"t": "Fuego mínimo y paciencia", "txt": "La leche se sale y se pega en cuanto te descuidas. Fuego muy bajo y remover cada pocos minutos."}}, {"id": "yogur-helado-de-frutos-rojos", "n": "Yogur helado de frutos rojos", "tipo": "Picoteo", "dif": "Media", "min": 10, "prot": 24, "kcal": 225, "ing": ["200 g de skyr", "150 g de frutos rojos congelados", "1 cucharadita de miel"], "pasos": ["Tritura los frutos rojos congelados con el skyr y la miel hasta que quede cremoso.", "Cómelo al momento como un helado suave, o mételo 30 minutos en el congelador para que endurezca."], "tec": {"t": "Fruta congelada = helado", "txt": "Al triturar fruta muy fría con yogur, la mezcla queda con textura de helado sin heladera."}}, {"id": "rollitos-de-pavo-y-queso-fresco", "n": "Rollitos de pavo y queso fresco", "tipo": "Picoteo", "dif": "Fácil", "min": 5, "prot": 20, "kcal": 115, "ing": ["80 g de pavo en lonchas", "½ tarrina de queso fresco batido", "Unos bastones de pepino"], "pasos": ["Extiende cada loncha de pavo.", "Úntala con un poco de queso batido y pon un bastón de pepino.", "Enróllala."], "tec": {"t": "Picoteo sin pan", "txt": "Cuando te apetece picar algo salado, esto da proteína sin apenas calorías."}}, {"id": "tostadas-de-crema-de-cacahuete-y-platano", "n": "Tostadas de crema de cacahuete y plátano", "tipo": "Picoteo", "dif": "Fácil", "min": 5, "prot": 14, "kcal": 425, "ing": ["2 rebanadas de pan", "1 cucharada colmada de crema de cacahuete", "1 plátano"], "pasos": ["Tuesta el pan.", "Unta la crema de cacahuete y pon el plátano en rodajas."], "tec": {"t": "Para subir calorías", "txt": "Si te cuesta llegar a tus calorías, esta merienda suma bastante sin llenar mucho."}}, {"id": "barritas-caseras-de-avena-y-cacahuete", "n": "Barritas caseras de avena y cacahuete", "tipo": "Picoteo", "dif": "Elaborada", "min": 20, "prot": 11, "kcal": 375, "ing": ["40 g de copos de avena", "20 g de crema de cacahuete", "1 cucharada de miel", "Un poco de chocolate negro"], "pasos": ["Calienta la miel y la crema de cacahuete en un cazo hasta que estén líquidas (para 6 barritas: multiplica por 3).", "Mezcla con la avena hasta que esté todo pegajoso.", "Aprieta la masa en un molde con papel de horno, con fuerza, y pon el chocolate fundido por encima.", "Nevera 2 horas y corta en barritas."], "tec": {"t": "Apretar bien", "txt": "Si no aprietas la masa con fuerza en el molde, las barritas se desmoronan al cortarlas."}}, {"id": "edamame-con-sal", "n": "Edamame con sal", "tipo": "Picoteo", "dif": "Fácil", "min": 6, "prot": 18, "kcal": 180, "ing": ["150 g de edamame congelado", "Sal gruesa"], "pasos": ["Hierve el edamame 4–5 minutos en agua con sal (o al microondas según el paquete).", "Escúrrelo y ponle sal gruesa."], "tec": {"t": "Legumbre de picoteo", "txt": "El edamame es soja tierna: tiene más proteína que casi cualquier otro picoteo vegetal."}}, {"id": "garbanzos-crujientes-al-horno", "n": "Garbanzos crujientes al horno", "tipo": "Picoteo", "dif": "Media", "min": 35, "prot": 11, "kcal": 240, "ing": ["150 g de garbanzos cocidos", "1 cucharadita de aceite", "Pimentón, comino y sal"], "pasos": ["Enciende el horno a 200 ºC.", "Lava los garbanzos y sécalos muy bien con papel de cocina.", "Mézclalos con el aceite y las especias y extiéndelos en una bandeja.", "Hornea 25–30 minutos, moviendo la bandeja a mitad, hasta que crujan."], "tec": {"t": "Secos para que crujan", "txt": "Si los garbanzos entran mojados, se cuecen al vapor en vez de tostarse."}}, {"id": "pollo-a-la-plancha-con-arroz", "n": "Pollo a la plancha con arroz", "tipo": "Comida", "dif": "Fácil", "min": 20, "prot": 41, "kcal": 485, "ing": ["1 pechuga de pollo (150 g)", "70 g de arroz (medio vaso)", "1 tomate", "1 cucharadita de aceite", "Sal y especias al gusto"], "pasos": ["Cuece el arroz en agua con sal el tiempo que diga el paquete y escúrrelo.", "Si la pechuga es gruesa, córtala por la mitad a lo largo para que quede fina.", "Sartén bien caliente con el aceite: 3–4 minutos por cada lado sin moverla.", "Sala al final y acompaña con el tomate en rodajas."], "tec": {"t": "Filetes finos y no moverlos", "txt": "Un filete fino se hace por dentro antes de secarse por fuera. Si lo mueves todo el rato no se dora."}}, {"id": "espaguetis-con-atun-y-tomate", "n": "Espaguetis con atún y tomate", "tipo": "Comida", "dif": "Fácil", "min": 15, "prot": 39, "kcal": 515, "ing": ["90 g de espaguetis", "2 latas de atún al natural", "100 g de tomate frito", "Orégano"], "pasos": ["Cuece los espaguetis en agua con sal el tiempo del paquete.", "Mientras, calienta en una sartén el tomate con el atún escurrido y el orégano.", "Escurre la pasta y mézclala con la salsa."], "tec": {"t": "Sal en el agua", "txt": "Una cucharada de sal por cada 2 litros de agua: es la única forma de que la pasta tenga sabor por dentro."}}, {"id": "espaguetis-con-carne-picada", "n": "Espaguetis con carne picada", "tipo": "Comida", "dif": "Fácil", "min": 20, "prot": 39, "kcal": 620, "ing": ["90 g de espaguetis", "125 g de carne picada de ternera", "100 g de tomate frito", "1 cucharadita de aceite", "Sal y orégano"], "pasos": ["Cuece los espaguetis.", "En una sartén con el aceite, echa la carne con sal y deshazla con una cuchara de madera mientras se dora, unos 5 minutos.", "Añade el tomate y el orégano y deja 3 minutos más.", "Mézclalo con la pasta."], "tec": {"t": "Dejar que la carne se dore", "txt": "No remuevas la carne nada más echarla: espera un minuto a que se dore por abajo y tendrá mucho más sabor."}}, {"id": "macarrones-con-pollo-y-queso", "n": "Macarrones con pollo y queso", "tipo": "Comida", "dif": "Fácil", "min": 20, "prot": 45, "kcal": 635, "ing": ["90 g de macarrones", "120 g de pechuga en dados", "80 g de tomate frito", "Un puñado de queso rallado", "1 cucharadita de aceite"], "pasos": ["Cuece los macarrones.", "Dora el pollo en dados con el aceite y sal, 5–6 minutos.", "Añade el tomate y la pasta escurrida, mezcla y pon el queso por encima."], "tec": {"t": "Cómo saber si el pollo está hecho", "txt": "Corta el trozo más gordo: por dentro tiene que estar blanco, sin nada rosado."}}, {"id": "arroz-con-atun-y-huevo", "n": "Arroz con atún y huevo", "tipo": "Comida", "dif": "Fácil", "min": 15, "prot": 40, "kcal": 540, "ing": ["70 g de arroz", "2 latas de atún al natural", "1 huevo", "Un poco de maíz", "1 tomate pequeño", "1 cucharadita de aceite"], "pasos": ["Cuece el arroz y, en otro cazo, el huevo 10 minutos en agua hirviendo.", "Pasa el huevo a agua fría y pélalo.", "Pon en un plato el arroz, el atún, el maíz, el tomate y el huevo en trozos. Aliña con el aceite y sal."], "tec": {"t": "Arroz para varios días", "txt": "Cuece el triple y guárdalo en un táper en la nevera: dura 3–4 días."}}, {"id": "lentejas-de-bote-con-huevo", "n": "Lentejas de bote con huevo", "tipo": "Comida", "dif": "Fácil", "min": 10, "prot": 30, "kcal": 445, "ing": ["1 bote de lentejas cocidas", "1 huevo", "2 cucharadas de tomate frito", "1 cucharadita de aceite", "Pimentón y sal"], "pasos": ["Escurre las lentejas y lávalas en un colador.", "Caliéntalas en un cazo con un poco de agua, el tomate, el aceite, el pimentón y la sal, 5 minutos.", "Sírvelas con un huevo frito o cocido encima."], "tec": {"t": "Lavar la legumbre de bote", "txt": "El líquido del bote es salado y sabe a conserva. Enjuagarlas mejora mucho el sabor."}}, {"id": "pollo-al-horno-con-patatas", "n": "Pollo al horno con patatas", "tipo": "Comida", "dif": "Fácil", "min": 40, "prot": 43, "kcal": 445, "ing": ["200 g de contramuslos sin hueso", "1 patata mediana", "1 cucharadita de aceite", "Sal, pimentón y ajo en polvo"], "pasos": ["Enciende el horno a 220 ºC.", "Corta la patata en trozos pequeños y ponla en una bandeja con el pollo.", "Echa el aceite, la sal y las especias, y mézclalo con las manos.", "Hornea 30 minutos."], "tec": {"t": "Trozos pequeños, horno fuerte", "txt": "Cuanto más pequeña la patata, antes se hace. A 220 ºC todo se dora."}}, {"id": "hamburguesa-en-sarten", "n": "Hamburguesa en sartén", "tipo": "Comida", "dif": "Fácil", "min": 12, "prot": 39, "kcal": 570, "ing": ["1 hamburguesa de ternera de 150 g", "1 pan de hamburguesa", "1 loncha de queso", "Lechuga", "Unas rodajas de tomate"], "pasos": ["Sartén bien caliente, sin aceite.", "Hamburguesa 3 minutos por cada lado. El último minuto, el queso encima.", "Tuesta el pan y monta la hamburguesa."], "tec": {"t": "No aplastarla", "txt": "Si la aplastas con la espátula pierde el jugo y queda seca."}}, {"id": "pollo-jugoso-en-salmuera-con-arroz-y-ver", "n": "Pollo jugoso en salmuera con arroz y verduras", "tipo": "Comida", "dif": "Media", "min": 35, "prot": 41, "kcal": 535, "ing": ["150 g de pechuga de pollo", "70 g de arroz", "½ calabacín", "½ pimiento", "2 cucharaditas de aceite", "Agua con sal para la salmuera, especias"], "pasos": ["Pon la pechuga 20 minutos en ½ litro de agua con 1 cucharada de sal. Luego sécala bien.", "Mientras, cuece el arroz.", "Haz la pechuga en la sartén muy caliente con 1 cucharadita de aceite, 4–5 minutos por lado.", "Déjala reposar 3 minutos antes de cortarla y saltea las verduras en la misma sartén."], "tec": {"t": "Salmuera y reposo", "txt": "El rato en agua con sal hace que el pollo retenga su jugo al cocinarse. Reposar antes de cortar evita que ese jugo se quede en la tabla."}}, {"id": "salmon-al-horno-con-patata-y-brocoli", "n": "Salmón al horno con patata y brócoli", "tipo": "Comida", "dif": "Media", "min": 35, "prot": 38, "kcal": 600, "ing": ["1 lomo de salmón", "1 patata", "Unos ramitos de brócoli", "2 cucharaditas de aceite", "Limón, sal y pimienta"], "pasos": ["Horno a 200 ºC. Corta la patata en gajos finos, ponle la mitad del aceite y sal y hornéala 15 minutos.", "Añade el brócoli con el resto del aceite y el salmón salpimentado, con la piel abajo.", "Hornea 10–12 minutos más.", "Termina con limón."], "tec": {"t": "Cuándo está el pescado", "txt": "Al presionarlo con un tenedor se separa en láminas. Sácalo cuando el centro aún esté un poco rosado: se termina de hacer en el plato."}}, {"id": "lentejas-guisadas-con-verduras", "n": "Lentejas guisadas con verduras", "tipo": "Comida", "dif": "Elaborada", "min": 50, "prot": 28, "kcal": 505, "ing": ["80 g de lentejas pardinas (en seco)", "½ cebolla", "1 zanahoria", "Un trozo de pimiento", "1 tomate rallado", "2 cucharaditas de aceite", "1 huevo cocido", "Pimentón, laurel y sal"], "pasos": ["Pocha la cebolla, el pimiento y la zanahoria picados con el aceite 10 minutos a fuego medio-bajo.", "Añade el tomate y cocina 5 minutos. Aparta del fuego y echa el pimentón.", "Añade las lentejas lavadas, el laurel y agua que las cubra dos dedos.", "Cuece a fuego suave 30–35 minutos, añadiendo agua si hace falta. Sala al final y sirve con el huevo."], "tec": {"t": "El sofrito", "txt": "Cocinar la verdura despacio en aceite es la base de casi todos los guisos. Con prisa y fuego alto se quema y amarga."}}, {"id": "ternera-salteada-con-brocoli-y-arroz", "n": "Ternera salteada con brócoli y arroz", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 43, "kcal": 595, "ing": ["150 g de ternera en tiras", "Unos ramitos de brócoli", "70 g de arroz", "1 cucharada de salsa de soja", "2 cucharaditas de aceite", "Ajo y jengibre"], "pasos": ["Cuece el arroz.", "Corta la ternera en tiras finas a lo ancho de las fibras.", "Sartén muy caliente: saltea la carne en dos tandas, 1–2 minutos cada una, y sácala.", "Saltea el brócoli 3 minutos con ajo, jengibre y un chorrito de agua. Vuelve a poner la carne, añade la soja y sirve con el arroz."], "tec": {"t": "Saltear en tandas", "txt": "Si llenas la sartén, se enfría y la carne se cuece en su jugo en vez de dorarse."}}, {"id": "pasta-integral-con-bolonesa-de-pavo", "n": "Pasta integral con boloñesa de pavo", "tipo": "Comida", "dif": "Media", "min": 35, "prot": 45, "kcal": 630, "ing": ["90 g de pasta integral", "125 g de pavo picado", "200 g de tomate triturado", "½ cebolla", "½ zanahoria", "2 cucharaditas de aceite", "Orégano y sal"], "pasos": ["Pica fina la cebolla y la zanahoria y póchalas con el aceite 8 minutos.", "Sube el fuego, añade el pavo y dóralo.", "Añade el tomate y el orégano y deja reducir 15 minutos a fuego suave.", "Mézclala con la pasta cocida y un chorrito del agua de cocerla."], "tec": {"t": "Reducir la salsa", "txt": "Dejar que la salsa hierva suave evapora agua y concentra el sabor. Lista cuando ya no suelta líquido en el plato."}}, {"id": "pollo-al-curry-con-arroz", "n": "Pollo al curry con arroz", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 43, "kcal": 530, "ing": ["150 g de pechuga en dados", "70 g de arroz", "½ cebolla", "80 g de yogur natural", "1 cucharadita de aceite", "1 cucharadita de curry en polvo"], "pasos": ["Cuece el arroz.", "Pocha la cebolla picada con el aceite 5 minutos.", "Añade el curry, remueve 30 segundos y echa el pollo. Dóralo 5–6 minutos.", "Fuera del fuego, mezcla el yogur y sirve con el arroz."], "tec": {"t": "Tostar las especias", "txt": "Las especias sueltan más aroma si se calientan unos segundos en aceite. El yogur, fuera del fuego, porque si hierve se corta."}}, {"id": "pollo-al-ajillo-con-patatas", "n": "Pollo al ajillo con patatas", "tipo": "Comida", "dif": "Media", "min": 35, "prot": 44, "kcal": 580, "ing": ["200 g de contramuslos en trozos", "1 patata", "1 cucharada y media de aceite", "4 dientes de ajo", "Un chorro de vino blanco", "Perejil, laurel y sal"], "pasos": ["Corta la patata en dados pequeños y cuécela 10 minutos en agua con sal, o 5 en el microondas tapada.", "Dora el pollo salado con el aceite a fuego medio-alto, 8 minutos.", "Añade los ajos en láminas y el laurel, y cuando estén dorados, el vino.", "Deja que se evapore el alcohol 3–4 minutos, añade la patata y el perejil."], "tec": {"t": "El ajo, al final", "txt": "El ajo se quema en un minuto y amarga. Échalo cuando la carne ya esté dorada."}}, {"id": "arroz-tres-delicias-con-pollo", "n": "Arroz tres delicias con pollo", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 51, "kcal": 685, "ing": ["80 g de arroz (mejor cocido del día anterior)", "120 g de pechuga en dados", "1 huevo", "40 g de jamón york en dados", "Guisantes congelados", "½ zanahoria en dados", "Salsa de soja", "2 cucharaditas de aceite"], "pasos": ["Cuece el arroz y déjalo enfriar (o usa arroz del día anterior).", "Haz una tortilla con el huevo, córtala en tiras y resérvala.", "Saltea el pollo con el aceite 5 minutos; añade la zanahoria, los guisantes y el york 3 minutos.", "Añade el arroz frío y saltea a fuego fuerte 3 minutos con la soja. Mezcla con la tortilla."], "tec": {"t": "Arroz frío para saltear", "txt": "El arroz recién hecho se apelmaza en la sartén. Frío de la nevera está seco y los granos quedan sueltos."}}, {"id": "paella-de-pollo-y-verduras", "n": "Paella de pollo y verduras", "tipo": "Comida", "dif": "Elaborada", "min": 45, "prot": 38, "kcal": 625, "ing": ["80 g de arroz redondo", "150 g de pollo en trozos", "Un puñado de judías verdes", "Un trozo de pimiento rojo", "2 cucharadas de tomate triturado", "1 cucharada de aceite", "250 ml de caldo de pollo", "Pimentón, azafrán o colorante y sal"], "pasos": ["En una sartén ancha, dora el pollo salado con el aceite 8 minutos.", "Añade las judías y el pimiento 5 minutos, luego el tomate y el pimentón 2 minutos.", "Echa el caldo caliente y el azafrán. Cuando hierva, reparte el arroz por toda la sartén.", "Cuece 18 minutos sin remover: 8 a fuego fuerte y 10 a fuego medio. Reposa 5 minutos tapada con un paño."], "tec": {"t": "No remover el arroz", "txt": "En la paella el arroz no se remueve después de echarlo: así queda suelto y se hace el socarrat abajo."}}, {"id": "garbanzos-salteados-con-espinacas-y-huev", "n": "Garbanzos salteados con espinacas y huevo", "tipo": "Comida", "dif": "Media", "min": 15, "prot": 33, "kcal": 545, "ing": ["200 g de garbanzos cocidos", "150 g de espinacas", "2 huevos", "2 cucharaditas de aceite", "1 diente de ajo, comino, pimentón y sal"], "pasos": ["Lava y seca bien los garbanzos.", "Dóralos en la sartén con el aceite 5 minutos hasta que crujan por fuera.", "Añade el ajo y las especias unos segundos y luego las espinacas hasta que se ablanden.", "Haz dos huecos, casca los huevos, tapa y deja 3–4 minutos."], "tec": {"t": "Secar antes de dorar", "txt": "Lo que entra mojado en la sartén se cuece en vez de dorarse. Seca siempre los garbanzos, la carne o las setas."}}, {"id": "albondigas-en-salsa-de-tomate-con-arroz", "n": "Albóndigas en salsa de tomate con arroz", "tipo": "Comida", "dif": "Elaborada", "min": 45, "prot": 42, "kcal": 665, "ing": ["150 g de carne picada", "Un poco de huevo batido", "1 cucharada de pan rallado", "150 g de tomate triturado", "½ cebolla", "2 cucharaditas de aceite", "60 g de arroz", "Ajo, perejil y sal"], "pasos": ["Mezcla la carne con el huevo, el pan rallado, ajo y perejil picados y sal. Haz bolitas del tamaño de una nuez.", "Dóralas en la sartén con el aceite, girándolas, y sácalas.", "En el mismo aceite pocha la cebolla 5 minutos, añade el tomate y deja 10 minutos.", "Mete las albóndigas en la salsa 10 minutos más a fuego suave. Sirve con el arroz cocido."], "tec": {"t": "Manos mojadas", "txt": "Mójate las manos con agua para formar las bolitas: la carne no se pega y salen redondas."}}, {"id": "fajitas-de-pollo", "n": "Fajitas de pollo", "tipo": "Comida", "dif": "Fácil", "min": 20, "prot": 44, "kcal": 515, "ing": ["2 tortillas de trigo", "150 g de pechuga en tiras", "½ pimiento", "½ cebolla", "1 cucharadita de aceite", "Un poco de yogur como salsa", "Pimentón, comino y sal"], "pasos": ["Saltea el pimiento y la cebolla en tiras con el aceite 5 minutos a fuego fuerte.", "Añade el pollo con las especias y la sal y saltea 5–6 minutos.", "Calienta las tortillas 20 segundos en la sartén.", "Rellénalas con el pollo y un poco de yogur."], "tec": {"t": "Fuego fuerte para las verduras", "txt": "A fuego fuerte las verduras se doran y quedan un poco crujientes; a fuego bajo sueltan agua y quedan blandas."}}, {"id": "espaguetis-carbonara", "n": "Espaguetis carbonara", "tipo": "Comida", "dif": "Media", "min": 20, "prot": 36, "kcal": 715, "ing": ["90 g de espaguetis", "2 huevos", "40 g de bacon en tiras", "20 g de queso rallado (mejor parmesano)", "Pimienta negra"], "pasos": ["Cuece la pasta. Guarda medio vaso del agua de cocerla.", "Bate los huevos con el queso y mucha pimienta.", "Dora el bacon en una sartén sin aceite.", "Apaga el fuego, añade la pasta escurrida al bacon, espera 30 segundos y mezcla con el huevo y un chorrito del agua, removiendo rápido hasta que quede cremoso."], "tec": {"t": "Sin fuego, o se cuaja", "txt": "Si echas el huevo con el fuego encendido se hace revuelto. Con el calor de la pasta se espesa y queda una crema."}}, {"id": "solomillo-de-cerdo-a-la-mostaza-con-pure", "n": "Solomillo de cerdo a la mostaza con puré", "tipo": "Comida", "dif": "Elaborada", "min": 35, "prot": 43, "kcal": 575, "ing": ["1 solomillo de cerdo pequeño (170 g)", "1 cucharada de mostaza", "50 ml de nata para cocinar", "1 patata", "Un chorro de leche", "Una nuez pequeña de mantequilla", "1 cucharadita de aceite"], "pasos": ["Puré: cuece la patata pelada en trozos 15 minutos, escúrrela y aplástala con la leche caliente, la mantequilla y sal.", "Corta el solomillo en medallones de 2 cm, sálalos y dóralos con el aceite 2–3 minutos por lado. Sácalos.", "En la misma sartén, a fuego bajo, mezcla la mostaza con la nata y lo que quede pegado en el fondo.", "Vuelve a poner la carne 1 minuto en la salsa y sirve con el puré."], "tec": {"t": "Lo pegado en la sartén es sabor", "txt": "Los restos dorados del fondo tienen mucho sabor: al echar la nata y rascar con la cuchara, pasan a la salsa."}}, {"id": "ternera-guisada-con-patatas", "n": "Ternera guisada con patatas", "tipo": "Comida", "dif": "Elaborada", "min": 90, "prot": 43, "kcal": 580, "ing": ["170 g de ternera para guisar en tacos", "1 patata", "1 zanahoria", "½ cebolla", "3 cucharadas de tomate triturado", "Un chorro de vino tinto", "2 cucharaditas de aceite", "Laurel, pimentón y sal"], "pasos": ["Sala la carne y dórala en una olla con el aceite, por tandas. Sácala.", "Pocha en la misma olla la cebolla y la zanahoria 8 minutos. Añade el tomate y el pimentón.", "Vuelve a poner la carne, echa el vino y deja 3 minutos. Cubre con agua, añade el laurel y cuece tapado a fuego suave 1 hora.", "Añade la patata en trozos y cuece 20 minutos más."], "tec": {"t": "Fuego suave y tiempo", "txt": "La carne de guisar es dura; solo se ablanda con mucho tiempo a fuego suave. Con fuego fuerte se queda seca."}}, {"id": "chili-con-carne-y-arroz", "n": "Chili con carne y arroz", "tipo": "Comida", "dif": "Media", "min": 35, "prot": 41, "kcal": 620, "ing": ["125 g de carne picada", "120 g de alubias rojas cocidas", "150 g de tomate triturado", "½ cebolla", "Un trozo de pimiento", "1 cucharadita de aceite", "60 g de arroz", "Comino, pimentón (y picante si te gusta)"], "pasos": ["Pocha la cebolla y el pimiento picados con el aceite 5 minutos.", "Añade la carne y dórala. Echa las especias y remueve.", "Añade el tomate y las alubias lavadas y deja 15 minutos a fuego suave.", "Sirve con el arroz cocido."], "tec": {"t": "Mejor al día siguiente", "txt": "Los guisos con especias ganan sabor de un día para otro: haz el doble y guarda en táper."}}, {"id": "burrito-bowl-de-pollo", "n": "Burrito bowl de pollo", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 47, "kcal": 600, "ing": ["70 g de arroz", "150 g de pechuga", "80 g de alubias rojas cocidas", "Un poco de maíz", "½ tomate", "Un poco de aguacate", "Lima o limón, comino, pimentón y sal"], "pasos": ["Cuece el arroz y aliña con un poco de lima y sal.", "Haz la pechuga con las especias a la plancha y córtala en tiras.", "Calienta las alubias lavadas con un poco de comino.", "Monta el bol: arroz, alubias, pollo, maíz, tomate picado y aguacate."], "tec": {"t": "Montar por zonas", "txt": "Pon cada ingrediente en su zona del bol: se ve mejor y cada bocado puedes combinarlo a tu gusto."}}, {"id": "poke-de-salmon", "n": "Poke de salmón", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 38, "kcal": 640, "ing": ["70 g de arroz", "120 g de salmón (previamente congelado)", "Un puñado de edamame", "½ pepino", "Un poco de aguacate", "Salsa de soja", "Sésamo y un chorrito de vinagre"], "pasos": ["Cuece el arroz y alíñalo templado con un chorrito de vinagre y una pizca de azúcar y sal.", "Corta el salmón en dados y mézclalo con la soja.", "Monta el bol con el arroz, el salmón, el edamame cocido, el pepino y el aguacate. Sésamo por encima."], "tec": {"t": "Pescado crudo, siempre congelado", "txt": "Para comer pescado crudo en casa tiene que haber estado congelado al menos 5 días (o comprarlo ya congelado), por el anisakis."}}, {"id": "ensalada-cesar-con-pollo", "n": "Ensalada César con pollo", "tipo": "Comida", "dif": "Media", "min": 20, "prot": 45, "kcal": 405, "ing": ["Lechuga romana", "150 g de pechuga", "Queso rallado (mejor parmesano)", "Un trozo de pan en dados", "½ yogur natural", "½ cucharadita de mostaza", "1 cucharadita de aceite", "Limón, ajo en polvo y sal"], "pasos": ["Haz la pechuga a la plancha y córtala en tiras.", "Tuesta los dados de pan en la sartén o el horno hasta que crujan.", "Salsa: mezcla el yogur con la mostaza, el aceite, unas gotas de limón, ajo y la mitad del queso.", "Mezcla la lechuga con la salsa y pon encima el pollo, el pan y el resto del queso."], "tec": {"t": "Salsa ligera con yogur", "txt": "Una base de yogur sustituye la mayonesa de la salsa César con muchas menos calorías."}}, {"id": "ensalada-de-garbanzos-atun-y-huevo", "n": "Ensalada de garbanzos, atún y huevo", "tipo": "Comida", "dif": "Fácil", "min": 10, "prot": 32, "kcal": 450, "ing": ["150 g de garbanzos cocidos", "1 lata de atún al natural", "1 huevo cocido", "1 tomate", "Un poco de cebolla", "2 cucharaditas de aceite", "Vinagre y sal"], "pasos": ["Lava y escurre los garbanzos.", "Pica el tomate y la cebolla.", "Mézclalo todo con el atún y el huevo en trozos.", "Aliña con aceite, vinagre y sal."], "tec": {"t": "Primero sal y vinagre", "txt": "Bate la sal con el vinagre antes de añadir el aceite: la sal no se disuelve en aceite."}}, {"id": "ensalada-de-pasta-con-atun", "n": "Ensalada de pasta con atún", "tipo": "Comida", "dif": "Fácil", "min": 15, "prot": 45, "kcal": 620, "ing": ["80 g de pasta corta", "2 latas de atún al natural", "Un poco de maíz", "Tomates cherry", "1 huevo cocido", "2 cucharaditas de aceite"], "pasos": ["Cuece la pasta, escúrrela y pásala por agua fría.", "Mézclala con el atún, el maíz, el tomate y el huevo en trozos.", "Aliña con aceite, sal y orégano. Aguanta 2 días en la nevera."], "tec": {"t": "Pasta fría, aclarada", "txt": "Al pasar la pasta por agua fría deja de cocerse y no se pega en la ensalada."}}, {"id": "bacalao-con-tomate", "n": "Bacalao con tomate", "tipo": "Comida", "dif": "Media", "min": 30, "prot": 42, "kcal": 495, "ing": ["200 g de bacalao desalado o fresco", "120 g de tomate frito", "½ cebolla", "Un trozo de pimiento", "2 cucharaditas de aceite", "1 patata pequeña"], "pasos": ["Cuece la patata en rodajas 10 minutos.", "Pocha la cebolla y el pimiento con el aceite 8 minutos y añade el tomate.", "Pon el bacalao en trozos dentro de la salsa, tapa y deja 6–8 minutos a fuego suave.", "Sírvelo con la patata."], "tec": {"t": "El pescado, poco tiempo", "txt": "El bacalao se cuece en la salsa en pocos minutos. Cuando se separa en láminas, está."}}, {"id": "merluza-en-salsa-verde-con-patatas", "n": "Merluza en salsa verde con patatas", "tipo": "Comida", "dif": "Elaborada", "min": 30, "prot": 39, "kcal": 400, "ing": ["200 g de merluza en rodajas", "1 patata pequeña", "2 cucharaditas de aceite", "1 cucharadita de harina", "150 ml de caldo de pescado o agua", "2 dientes de ajo", "Mucho perejil y sal"], "pasos": ["Cuece la patata en rodajas 10 minutos y resérvala.", "En una cazuela, dora los ajos picados en el aceite a fuego suave. Añade la harina y remueve 1 minuto.", "Echa el caldo poco a poco sin dejar de remover y añade el perejil picado.", "Pon la merluza salada y la patata, y mueve la cazuela en vaivén 5–6 minutos hasta que espese la salsa."], "tec": {"t": "Mover la cazuela", "txt": "El vaivén de la cazuela hace que la gelatina del pescado y la harina espesen la salsa sin romper la merluza."}}, {"id": "calamares-encebollados-con-arroz", "n": "Calamares encebollados con arroz", "tipo": "Comida", "dif": "Media", "min": 30, "prot": 38, "kcal": 565, "ing": ["200 g de calamar en anillas", "1 cebolla", "2 cucharaditas de aceite", "Un chorro de vino blanco", "60 g de arroz"], "pasos": ["Cuece el arroz.", "Pocha la cebolla en tiras con el aceite 15 minutos a fuego suave hasta que esté dorada.", "Sube el fuego, añade el calamar con sal 2–3 minutos y luego el vino 2 minutos más.", "Sírvelo con el arroz."], "tec": {"t": "El calamar: o muy poco o mucho", "txt": "El calamar queda tierno con 2–3 minutos o tras más de 30 de guiso. Entremedias se pone duro."}}, {"id": "alubias-con-chorizo-ligeras", "n": "Alubias con chorizo ligeras", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 24, "kcal": 480, "ing": ["1 bote de alubias cocidas", "30 g de chorizo", "½ cebolla", "Un trozo de pimiento", "2 cucharadas de tomate frito", "1 cucharadita de aceite"], "pasos": ["Pocha la cebolla y el pimiento con el aceite 5 minutos.", "Añade el chorizo en rodajas finas 2 minutos, y el tomate.", "Añade las alubias lavadas y un vaso de agua y cuece 10 minutos a fuego suave."], "tec": {"t": "Poco chorizo, mucho sabor", "txt": "El chorizo suelta su grasa y su pimentón en el guiso: con 30 g sabe a chorizo sin las calorías de un plato entero."}}, {"id": "cocido-rapido-de-garbanzos-y-pollo", "n": "Cocido rápido de garbanzos y pollo", "tipo": "Comida", "dif": "Elaborada", "min": 45, "prot": 50, "kcal": 640, "ing": ["200 g de garbanzos cocidos", "120 g de pollo", "1 zanahoria", "½ patata", "Un trozo de jamón", "½ puerro", "Un puñado de fideos"], "pasos": ["Pon en una olla el pollo, el jamón, la zanahoria, el puerro y 1 litro de agua. Cuece 25 minutos quitando la espuma.", "Añade la patata en trozos y los garbanzos lavados 15 minutos más.", "Cuela parte del caldo y cuece en él los fideos para la sopa.", "Sirve primero la sopa y luego los garbanzos con el pollo y la verdura."], "tec": {"t": "Quitar la espuma", "txt": "La espuma gris que sale al hervir la carne son proteínas que enturbian el caldo. Retírala con una cuchara."}}, {"id": "pasta-con-pollo-y-champinones", "n": "Pasta con pollo y champiñones", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 46, "kcal": 630, "ing": ["90 g de pasta", "120 g de pechuga en dados", "100 g de champiñones", "Un chorro de nata para cocinar", "Un poco de queso rallado", "1 cucharadita de aceite"], "pasos": ["Cuece la pasta.", "Dora el pollo con el aceite y sal y sácalo.", "Saltea los champiñones laminados a fuego fuerte 5 minutos hasta que se doren.", "Vuelve a echar el pollo, añade la nata y la pasta, mezcla y pon el queso."], "tec": {"t": "Champiñones a fuego fuerte", "txt": "Sueltan mucha agua: a fuego fuerte se evapora y se doran; a fuego bajo se cuecen en su agua."}}, {"id": "pisto-con-huevo", "n": "Pisto con huevo", "tipo": "Comida", "dif": "Media", "min": 40, "prot": 22, "kcal": 515, "ing": ["½ calabacín", "½ pimiento", "½ cebolla", "150 g de tomate triturado", "1 cucharada y media de aceite", "2 huevos", "Pan para mojar"], "pasos": ["Pocha la cebolla y el pimiento picados con el aceite 10 minutos.", "Añade el calabacín en dados y cocina 10 minutos más.", "Echa el tomate, sal y una pizca de azúcar, y deja 15 minutos a fuego suave.", "Sirve con dos huevos fritos o a la plancha encima."], "tec": {"t": "Una pizca de azúcar", "txt": "El tomate triturado a veces es ácido. Una pizca de azúcar lo equilibra sin que se note dulce."}}, {"id": "lasana-de-carne", "n": "Lasaña de carne", "tipo": "Comida", "dif": "Elaborada", "min": 75, "prot": 48, "kcal": 705, "ing": ["3 placas de lasaña", "125 g de carne picada", "100 g de tomate triturado", "Un poco de cebolla", "150 ml de leche", "1 cucharada de harina", "Una nuez de mantequilla", "Queso rallado"], "pasos": ["Relleno: pocha la cebolla, dora la carne, añade el tomate y deja 15 minutos.", "Bechamel: funde la mantequilla, añade la harina 1 minuto y echa la leche poco a poco removiendo con varillas hasta que espese. Sal y nuez moscada.", "Monta en una fuente: capa de carne, placas (hidratadas según el paquete), carne, placas, bechamel y queso.", "Hornea a 200 ºC 25 minutos. (Para 4 raciones multiplica por 4 y congela las que sobren.)"], "tec": {"t": "Bechamel sin grumos", "txt": "Echa la leche poco a poco y sin dejar de remover. Si salen grumos, pasa la batidora y listo."}}, {"id": "pollo-teriyaki-con-arroz", "n": "Pollo teriyaki con arroz", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 44, "kcal": 555, "ing": ["180 g de contramuslos", "Salsa de soja", "1 cucharada de miel", "70 g de arroz", "Unos ramitos de brócoli", "Jengibre, ajo y sésamo"], "pasos": ["Cuece el arroz y el brócoli.", "Dora el pollo en trozos en la sartén sin aceite (suelta su grasa), 8 minutos.", "Mezcla la soja, la miel, el jengibre, el ajo y 2 cucharadas de agua y échalo al pollo.", "Deja que reduzca 2–3 minutos hasta que brille y se pegue al pollo. Sésamo por encima."], "tec": {"t": "Reducir hasta que brille", "txt": "La salsa con miel espesa al evaporarse el agua. Cuando las burbujas son grandes y la salsa brilla, apaga: si sigue, se quema."}}, {"id": "quinoa-con-pollo-y-verduras", "n": "Quinoa con pollo y verduras", "tipo": "Comida", "dif": "Fácil", "min": 25, "prot": 46, "kcal": 540, "ing": ["70 g de quinoa", "150 g de pechuga", "½ calabacín", "½ pimiento", "2 cucharaditas de aceite"], "pasos": ["Lava la quinoa en un colador y cuécela en el doble de agua con sal, tapada, 15 minutos.", "Saltea el pollo en dados con la mitad del aceite.", "Saltea las verduras con el resto y mézclalo todo."], "tec": {"t": "Lavar la quinoa", "txt": "Por fuera tiene una capa amarga (saponina). Lavarla bajo el grifo la quita."}}, {"id": "salteado-de-gambas-y-verduras-con-espagu", "n": "Salteado de gambas y verduras con espaguetis", "tipo": "Comida", "dif": "Media", "min": 25, "prot": 43, "kcal": 575, "ing": ["80 g de espaguetis", "150 g de gambas peladas", "½ pimiento", "½ zanahoria", "Unos ramitos de brócoli", "Salsa de soja", "2 cucharaditas de aceite"], "pasos": ["Cuece los espaguetis.", "Saltea la verdura en tiras con el aceite a fuego fuerte 4 minutos.", "Añade las gambas 2 minutos.", "Añade la pasta escurrida y la soja y saltea 1 minuto más."], "tec": {"t": "Todo cortado antes", "txt": "En un salteado todo va muy rápido. Corta y prepara cada cosa antes de encender el fuego."}}, {"id": "tortilla-francesa-de-atun-y-queso", "n": "Tortilla francesa de atún y queso", "tipo": "Cena", "dif": "Fácil", "min": 8, "prot": 38, "kcal": 405, "ing": ["3 huevos", "1 lata de atún al natural", "1 loncha de queso", "1 cucharadita de aceite"], "pasos": ["Bate los huevos con sal.", "Sartén a fuego medio con el aceite y echa el huevo.", "Cuando cuaje por abajo, pon el atún y el queso en una mitad.", "Dobla y deja 1 minuto más para que se funda el queso."], "tec": {"t": "Rellenar sin que se rompa", "txt": "Pon el relleno cuando la tortilla esté cuajada abajo pero húmeda arriba: así se pega al doblarla."}}, {"id": "merluza-a-la-plancha-con-ensalada", "n": "Merluza a la plancha con ensalada", "tipo": "Cena", "dif": "Fácil", "min": 12, "prot": 39, "kcal": 370, "ing": ["200 g de lomos de merluza", "1 bolsa pequeña de ensalada", "Un trozo de pan", "2 cucharaditas de aceite", "Sal y limón"], "pasos": ["Seca la merluza con papel y ponle sal.", "Sartén caliente con 1 cucharadita de aceite: 3 minutos por cada lado.", "Sírvela con la ensalada aliñada y el pan."], "tec": {"t": "Secar el pescado", "txt": "Si está mojado se pega a la sartén y se rompe."}}, {"id": "revuelto-de-gambas", "n": "Revuelto de gambas", "tipo": "Cena", "dif": "Fácil", "min": 10, "prot": 37, "kcal": 310, "ing": ["120 g de gambas peladas", "2 huevos", "1 diente de ajo", "1 cucharadita de aceite"], "pasos": ["Descongela las gambas y sécalas.", "Dora el ajo picado en el aceite unos segundos y añade las gambas 1–2 minutos.", "Baja el fuego, echa los huevos batidos con sal y remueve hasta que cuajen."], "tec": {"t": "Cuándo está la gamba", "txt": "En cuanto se pone rosa y se curva. Si sigues, se pone dura."}}, {"id": "quesadilla-de-pollo-y-queso", "n": "Quesadilla de pollo y queso", "tipo": "Cena", "dif": "Fácil", "min": 10, "prot": 38, "kcal": 465, "ing": ["2 tortillas de trigo", "100 g de pollo ya hecho", "30 g de queso rallado", "Pimentón o especias"], "pasos": ["Pon una tortilla en la sartén sin aceite a fuego medio.", "Echa la mitad del queso, el pollo y el resto del queso. Tapa con la otra tortilla.", "A los 2 minutos dale la vuelta con ayuda de un plato. 2 minutos más."], "tec": {"t": "Queso abajo y arriba", "txt": "El queso hace de pegamento: así la quesadilla no se desmonta al darle la vuelta."}}, {"id": "lomo-a-la-plancha-con-pimientos", "n": "Lomo a la plancha con pimientos", "tipo": "Cena", "dif": "Fácil", "min": 12, "prot": 37, "kcal": 380, "ing": ["150 g de filetes de lomo", "Un trozo de pan", "Pimientos asados de bote", "1 cucharadita de aceite"], "pasos": ["Sartén muy caliente con el aceite.", "Filetes 1,5–2 minutos por cada lado.", "Sala al servir y acompaña con los pimientos y el pan."], "tec": {"t": "Filetes finos, poco tiempo", "txt": "Un filete de 1 cm está hecho en 3–4 minutos en total. Si lo dejas más, se seca."}}, {"id": "merluza-en-papillote", "n": "Merluza en papillote", "tipo": "Cena", "dif": "Media", "min": 25, "prot": 36, "kcal": 295, "ing": ["200 g de merluza", "½ calabacín", "Un poco de cebolla", "Tomates cherry", "2 cucharaditas de aceite", "Limón, sal y papel de horno"], "pasos": ["Horno a 200 ºC.", "Pon la verdura en tiras finas sobre un trozo grande de papel de horno y encima la merluza con sal, aceite y limón.", "Cierra el paquete doblando bien los bordes.", "Hornea 12–15 minutos y ábrelo con cuidado con el vapor."], "tec": {"t": "Cocinar en paquete", "txt": "El papel atrapa el vapor y el pescado se hace en su jugo: queda jugoso sin casi aceite."}}, {"id": "crema-de-calabaza-con-huevo-poche", "n": "Crema de calabaza con huevo poché", "tipo": "Cena", "dif": "Elaborada", "min": 35, "prot": 18, "kcal": 365, "ing": ["300 g de calabaza", "½ cebolla", "½ puerro", "2 cucharaditas de aceite", "2 huevos", "Vinagre, sal, pimienta"], "pasos": ["Pocha la cebolla y el puerro con el aceite 8 minutos.", "Añade la calabaza en dados, cubre con agua y cuece 20 minutos. Tritura con sal.", "Huevos poché: agua que tiemble con un chorro de vinagre; desliza cada huevo desde un vaso y cuece 3 minutos.", "Sirve la crema con los huevos encima."], "tec": {"t": "Huevo poché", "txt": "El agua que tiembla sin hervir cuaja la clara sin romperla. El vinagre ayuda a que cuaje antes."}}, {"id": "tortilla-de-patata-con-mas-proteina", "n": "Tortilla de patata con más proteína", "tipo": "Cena", "dif": "Elaborada", "min": 35, "prot": 24, "kcal": 410, "ing": ["150 g de patata", "Un poco de cebolla", "2 huevos", "2 claras", "1 cucharada de aceite", "Sal"], "pasos": ["Corta la patata en láminas finas y la cebolla en tiras. (Para 2 raciones, duplica.)", "Póchalas tapadas con el aceite a fuego medio-bajo 15–20 minutos, hasta que estén tiernas. Escurre el aceite.", "Bate los huevos y las claras con sal, mezcla con la patata y deja reposar 5 minutos.", "Cuaja en una sartén pequeña 3 minutos, dale la vuelta con un plato y 2 minutos más."], "tec": {"t": "Dar la vuelta sin miedo", "txt": "Pon un plato más grande que la sartén encima, gira de golpe con decisión y desliza la tortilla de nuevo a la sartén."}}, {"id": "salmon-a-la-plancha-con-esparragos", "n": "Salmón a la plancha con espárragos", "tipo": "Cena", "dif": "Fácil", "min": 15, "prot": 33, "kcal": 375, "ing": ["1 lomo de salmón", "1 manojo de espárragos trigueros", "1 cucharadita de aceite", "Sal y limón"], "pasos": ["Saltea los espárragos (sin la parte dura) con el aceite 5 minutos y sácalos.", "Pon el salmón con la piel hacia abajo a fuego medio-alto 4 minutos.", "Dale la vuelta 2–3 minutos. Sal y limón."], "tec": {"t": "Empezar por la piel", "txt": "La piel protege la carne y se pone crujiente. Casi todo el tiempo de cocción va por ese lado."}}, {"id": "revuelto-de-champinones-y-jamon", "n": "Revuelto de champiñones y jamón", "tipo": "Cena", "dif": "Fácil", "min": 12, "prot": 33, "kcal": 385, "ing": ["3 huevos", "120 g de champiñones", "30 g de jamón serrano", "1 cucharadita de aceite"], "pasos": ["Saltea los champiñones laminados con el aceite a fuego fuerte 5 minutos.", "Añade el jamón troceado 1 minuto.", "Baja el fuego, echa los huevos batidos y remueve hasta que cuajen jugosos."], "tec": {"t": "Champiñones dorados", "txt": "Fuego fuerte y sin remover mucho al principio: así se doran en vez de soltar agua."}}, {"id": "pizza-rapida-con-base-de-tortilla", "n": "Pizza rápida con base de tortilla", "tipo": "Cena", "dif": "Fácil", "min": 15, "prot": 26, "kcal": 415, "ing": ["1 tortilla de trigo grande", "2 cucharadas de tomate frito", "½ bola de mozzarella", "50 g de jamón york", "Orégano"], "pasos": ["Horno a 220 ºC (o sartén tapada).", "Unta la tortilla con el tomate, pon la mozzarella en trozos y el jamón.", "Hornea 8–10 minutos, hasta que el borde esté crujiente. Orégano por encima."], "tec": {"t": "Base fina, horno fuerte", "txt": "A temperatura alta la tortilla queda crujiente antes de que el queso se queme."}}, {"id": "pechuga-rellena-de-jamon-y-queso", "n": "Pechuga rellena de jamón y queso", "tipo": "Cena", "dif": "Elaborada", "min": 35, "prot": 53, "kcal": 460, "ing": ["1 pechuga grande", "2 lonchas de jamón york", "1 loncha de queso", "Un poco de huevo batido", "Pan rallado", "1 cucharada de aceite"], "pasos": ["Horno a 200 ºC.", "Abre la pechuga en libro: córtala por el lado sin llegar al final, como un libro.", "Rellena con el jamón y el queso y ciérrala con un palillo.", "Pásala por huevo y pan rallado, ponla en una bandeja con el aceite por encima y hornea 20–25 minutos."], "tec": {"t": "Abrir en libro", "txt": "Corta en horizontal por el centro sin llegar al otro borde: queda una pieza el doble de ancha y la mitad de fina, fácil de rellenar."}}, {"id": "sandwich-mixto-con-huevo", "n": "Sándwich mixto con huevo", "tipo": "Cena", "dif": "Fácil", "min": 10, "prot": 23, "kcal": 385, "ing": ["2 rebanadas de pan de molde", "2 lonchas de jamón york", "1 loncha de queso", "1 huevo", "Un poco de mantequilla"], "pasos": ["Monta el sándwich con el jamón y el queso.", "Unta el pan por fuera con mantequilla muy fina.", "Hazlo en la sartén a fuego medio 2–3 minutos por lado, aplastándolo un poco.", "Ponle encima un huevo a la plancha."], "tec": {"t": "Mantequilla por fuera", "txt": "Untar el pan por fuera hace que se dore uniforme y crujiente."}}, {"id": "ensalada-de-atun-aguacate-y-tomate", "n": "Ensalada de atún, aguacate y tomate", "tipo": "Cena", "dif": "Fácil", "min": 10, "prot": 32, "kcal": 385, "ing": ["2 latas de atún al natural", "½ aguacate", "1 tomate", "Un poco de cebolla", "1 cucharadita de aceite", "Un trozo de pan"], "pasos": ["Corta el tomate y el aguacate en dados y la cebolla muy fina.", "Mezcla con el atún escurrido.", "Aliña con aceite, sal y unas gotas de limón o vinagre."], "tec": {"t": "Limón en el aguacate", "txt": "El ácido evita que el aguacate se ponga negro si no te lo comes al momento."}}, {"id": "calabacin-relleno-de-carne", "n": "Calabacín relleno de carne", "tipo": "Cena", "dif": "Elaborada", "min": 45, "prot": 37, "kcal": 425, "ing": ["1 calabacín grande", "120 g de carne picada", "3 cucharadas de tomate frito", "Un poco de cebolla", "Queso rallado", "1 cucharadita de aceite"], "pasos": ["Horno a 200 ºC. Corta el calabacín por la mitad a lo largo y vacíalo con una cuchara dejando 1 cm.", "Pocha la cebolla con la pulpa del calabacín picada, añade la carne y dórala. Mezcla con el tomate.", "Rellena las barcas, pon el queso encima.", "Hornea 25 minutos."], "tec": {"t": "Aprovechar lo de dentro", "txt": "La pulpa que sacas del calabacín va al relleno: no se tira nada y da jugosidad."}}, {"id": "sopa-de-pollo-con-fideos", "n": "Sopa de pollo con fideos", "tipo": "Cena", "dif": "Media", "min": 40, "prot": 36, "kcal": 365, "ing": ["150 g de pollo", "40 g de fideos", "1 zanahoria", "½ puerro", "Un poco de cebolla", "Sal, perejil"], "pasos": ["Pon el pollo, la zanahoria, el puerro y la cebolla en una olla con 1 litro de agua y sal.", "Cuece 30 minutos a fuego suave quitando la espuma.", "Saca el pollo, desmígalo y vuelve a echarlo.", "Añade los fideos y cuece el tiempo del paquete."], "tec": {"t": "Caldo casero", "txt": "Con fuego suave el caldo queda limpio. Hirviendo fuerte se enturbia."}}, {"id": "brochetas-de-pollo-con-verduras", "n": "Brochetas de pollo con verduras", "tipo": "Cena", "dif": "Media", "min": 30, "prot": 40, "kcal": 340, "ing": ["160 g de pechuga en dados", "½ pimiento", "½ cebolla", "Un trozo de calabacín", "2 cucharaditas de aceite", "2 cucharadas de yogur", "Pimentón, comino, ajo en polvo y sal"], "pasos": ["Mezcla el pollo con el yogur, las especias y la sal y déjalo 15 minutos.", "Ensarta en palos alternando pollo y verdura en trozos.", "Hazlas en la sartén o plancha con el aceite 10–12 minutos, girándolas."], "tec": {"t": "Marinar con yogur", "txt": "El ácido suave del yogur ablanda la superficie del pollo y le da sabor en poco tiempo."}}, {"id": "gambas-al-ajillo-con-pan", "n": "Gambas al ajillo con pan", "tipo": "Cena", "dif": "Fácil", "min": 10, "prot": 32, "kcal": 380, "ing": ["150 g de gambas peladas", "1 cucharada y media de aceite", "3 dientes de ajo", "Pan para mojar", "Guindilla (opcional) y perejil"], "pasos": ["Calienta el aceite a fuego medio con el ajo en láminas y la guindilla.", "Cuando el ajo empiece a dorarse, sube el fuego y añade las gambas con sal.", "1–2 minutos, hasta que estén rosas. Perejil y a mojar pan."], "tec": {"t": "El ajo manda el tiempo", "txt": "Cuando el ajo está dorado claro, echa las gambas. Si se oscurece, amarga."}}, {"id": "tofu-salteado-con-verduras-y-arroz", "n": "Tofu salteado con verduras y arroz", "tipo": "Cena", "dif": "Media", "min": 25, "prot": 37, "kcal": 620, "ing": ["200 g de tofu firme", "Unos ramitos de brócoli", "½ pimiento", "Salsa de soja", "2 cucharaditas de aceite", "60 g de arroz"], "pasos": ["Escurre el tofu, sécalo con papel y córtalo en dados.", "Dóralo con el aceite a fuego medio-alto, sin moverlo mucho, hasta que esté dorado por varios lados.", "Añade la verdura y saltea 4 minutos, y la soja al final.", "Sirve con el arroz."], "tec": {"t": "Secar el tofu", "txt": "El tofu está lleno de agua. Apretarlo entre papel unos minutos hace que se dore en vez de deshacerse."}}, {"id": "huevos-rellenos-de-atun", "n": "Huevos rellenos de atún", "tipo": "Cena", "dif": "Media", "min": 20, "prot": 36, "kcal": 335, "ing": ["3 huevos", "1 lata de atún al natural", "2 cucharadas de yogur natural", "1 cucharada de tomate frito", "Lechuga para acompañar"], "pasos": ["Cuece los huevos 10 minutos, enfríalos y pélalos.", "Pártelos por la mitad y saca las yemas.", "Aplasta las yemas con el atún, el yogur y el tomate.", "Rellena las claras y sírvelos sobre la lechuga."], "tec": {"t": "Yogur en vez de mayonesa", "txt": "El yogur da cremosidad al relleno con muchas menos calorías que la mayonesa."}}, {"id": "wrap-de-pavo-queso-fresco-y-lechuga", "n": "Wrap de pavo, queso fresco y lechuga", "tipo": "Cena", "dif": "Fácil", "min": 5, "prot": 28, "kcal": 380, "ing": ["1 tortilla de trigo grande", "80 g de pavo en lonchas", "60 g de queso fresco", "Lechuga", "Tomate"], "pasos": ["Calienta la tortilla 20 segundos en la sartén para que no se rompa.", "Pon el pavo, el queso, la lechuga y el tomate en el centro.", "Dobla la parte de abajo y enrolla bien apretado."], "tec": {"t": "Doblar antes de enrollar", "txt": "Si doblas primero el extremo de abajo, el relleno no se sale al comer."}}, {"id": "dorada-al-horno-con-patatas", "n": "Dorada al horno con patatas", "tipo": "Cena", "dif": "Elaborada", "min": 45, "prot": 39, "kcal": 490, "ing": ["1 dorada limpia (unos 180 g de carne)", "1 patata", "½ cebolla", "2 cucharaditas de aceite", "Un chorro de vino blanco", "Limón, ajo, perejil y sal"], "pasos": ["Horno a 200 ºC. Corta la patata y la cebolla en rodajas finas, con la mitad del aceite y sal, y hornéalas 20 minutos.", "Haz dos cortes en cada lado de la dorada, sálala y mete rodajas de limón en la tripa.", "Ponla sobre las patatas con el vino y el resto del aceite.", "Hornea 15–18 minutos."], "tec": {"t": "Los cortes en la piel", "txt": "Los cortes hacen que el calor entre igual en la parte gruesa y en la fina, y el pescado se hace parejo."}}, {"id": "pulpo-a-la-gallega-con-patata", "n": "Pulpo a la gallega con patata", "tipo": "Cena", "dif": "Elaborada", "min": 25, "prot": 49, "kcal": 500, "ing": ["150 g de pulpo cocido", "1 patata", "1 cucharada de aceite de oliva", "Pimentón dulce y picante, sal gruesa"], "pasos": ["Cuece la patata con piel 20 minutos, pélala y córtala en rodajas.", "Calienta el pulpo cocido 1 minuto en agua hirviendo y córtalo en rodajas con tijeras.", "Pon el pulpo sobre la patata, con sal gruesa, pimentón y el aceite."], "tec": {"t": "Pulpo ya cocido", "txt": "Comprar el pulpo cocido (en el súper, envasado) te ahorra la parte difícil. Solo hay que calentarlo."}}, {"id": "mejillones-al-vapor-con-limon", "n": "Mejillones al vapor con limón", "tipo": "Cena", "dif": "Fácil", "min": 15, "prot": 18, "kcal": 230, "ing": ["500 g de mejillones con concha", "Pan para mojar", "Un chorrito de vino blanco o agua", "Laurel y limón"], "pasos": ["Limpia los mejillones bajo el grifo y quita las barbas tirando de ellas.", "Ponlos en una olla con el vino y el laurel, tapa y fuego fuerte.", "En 3–4 minutos se abren: retíralos. Tira los que no se hayan abierto.", "Sírvelos con limón y el pan."], "tec": {"t": "Los cerrados, fuera", "txt": "Si un mejillón no se abre al cocerlo, estaba muerto antes: no te lo comas."}}, {"id": "hamburguesa-casera-de-pollo", "n": "Hamburguesa casera de pollo", "tipo": "Cena", "dif": "Media", "min": 25, "prot": 43, "kcal": 460, "ing": ["150 g de pechuga picada", "Un poco de cebolla muy picada", "1 cucharada de pan rallado", "1 pan de hamburguesa", "Lechuga", "Tomate", "1 cucharadita de aceite"], "pasos": ["Pide en la carnicería que te piquen la pechuga, o pícala tú a cuchillo.", "Mézclala con la cebolla, el pan rallado, sal y especias y forma una hamburguesa.", "Hazla en la sartén con el aceite 4–5 minutos por lado a fuego medio: tiene que estar hecha por dentro.", "Monta con el pan, la lechuga y el tomate."], "tec": {"t": "El pollo, siempre hecho", "txt": "A diferencia de la ternera, la hamburguesa de pollo no puede quedar roja por dentro. Fuego medio para que se haga sin quemarse."}}];
+const ALIMENTOS = [{"id": "pollo", "n": "Pechuga de pollo", "cat": "Carne y pescado", "k": 110, "p": 23, "por": "1 filete", "g": 150}, {"id": "contramuslo", "n": "Contramuslo de pollo sin piel", "cat": "Carne y pescado", "k": 120, "p": 19.5, "por": "2 piezas", "g": 200}, {"id": "pavo", "n": "Pechuga de pavo (filete)", "cat": "Carne y pescado", "k": 105, "p": 24, "por": "1 filete", "g": 150}, {"id": "ternera", "n": "Ternera magra (filete)", "cat": "Carne y pescado", "k": 130, "p": 22, "por": "1 filete", "g": 150}, {"id": "picada", "n": "Carne picada de ternera", "cat": "Carne y pescado", "k": 140, "p": 21, "por": "1 ración", "g": 125}, {"id": "picada_mixta", "n": "Carne picada mixta (cerdo y ternera)", "cat": "Carne y pescado", "k": 230, "p": 17, "por": "1 ración", "g": 125}, {"id": "lomo", "n": "Lomo de cerdo", "cat": "Carne y pescado", "k": 140, "p": 22, "por": "3 filetes", "g": 150}, {"id": "burger", "n": "Hamburguesa de ternera (cruda)", "cat": "Carne y pescado", "k": 200, "p": 18, "por": "1 unidad", "g": 150}, {"id": "serrano", "n": "Jamón serrano", "cat": "Carne y pescado", "k": 240, "p": 30, "por": "3 lonchas", "g": 30}, {"id": "york", "n": "Jamón cocido (york)", "cat": "Carne y pescado", "k": 110, "p": 18, "por": "3 lonchas", "g": 45}, {"id": "pavo_fiambre", "n": "Pechuga de pavo en lonchas", "cat": "Carne y pescado", "k": 100, "p": 19, "por": "4 lonchas", "g": 60}, {"id": "chorizo", "n": "Chorizo", "cat": "Carne y pescado", "k": 450, "p": 22, "por": "5 rodajas", "g": 30}, {"id": "salchichas", "n": "Salchichas tipo frankfurt", "cat": "Carne y pescado", "k": 270, "p": 12, "por": "2 unidades", "g": 70}, {"id": "bacon", "n": "Bacon", "cat": "Carne y pescado", "k": 400, "p": 14, "por": "3 lonchas", "g": 40}, {"id": "salmon", "n": "Salmón", "cat": "Carne y pescado", "k": 200, "p": 20, "por": "1 lomo", "g": 150}, {"id": "merluza", "n": "Merluza", "cat": "Carne y pescado", "k": 80, "p": 17, "por": "1 ración", "g": 200}, {"id": "bacalao", "n": "Bacalao (fresco o desalado)", "cat": "Carne y pescado", "k": 80, "p": 18, "por": "1 ración", "g": 200}, {"id": "dorada", "n": "Dorada o lubina (filete)", "cat": "Carne y pescado", "k": 110, "p": 19, "por": "1 filete", "g": 180}, {"id": "atun_lata", "n": "Atún al natural (lata, escurrido)", "cat": "Carne y pescado", "k": 110, "p": 25, "por": "1 lata", "g": 52}, {"id": "atun_aceite", "n": "Atún en aceite (lata, escurrido)", "cat": "Carne y pescado", "k": 190, "p": 26, "por": "1 lata", "g": 52}, {"id": "sardinas", "n": "Sardinas en lata (escurridas)", "cat": "Carne y pescado", "k": 210, "p": 25, "por": "1 lata", "g": 85}, {"id": "gambas", "n": "Gambas o langostinos pelados", "cat": "Carne y pescado", "k": 85, "p": 19, "por": "1 ración", "g": 150}, {"id": "surimi", "n": "Palitos de surimi", "cat": "Carne y pescado", "k": 95, "p": 8, "por": "5 palitos", "g": 80}, {"id": "huevo", "n": "Huevo", "cat": "Huevos y lácteos", "k": 145, "p": 12.5, "por": "1 huevo", "g": 55}, {"id": "claras", "n": "Claras de huevo (líquidas)", "cat": "Huevos y lácteos", "k": 50, "p": 11, "por": "1 vaso", "g": 200}, {"id": "leche", "n": "Leche semidesnatada", "cat": "Huevos y lácteos", "k": 46, "p": 3.3, "por": "1 vaso", "g": 250, "u": "ml"}, {"id": "leche_entera", "n": "Leche entera", "cat": "Huevos y lácteos", "k": 63, "p": 3.2, "por": "1 vaso", "g": 250, "u": "ml"}, {"id": "yogur", "n": "Yogur natural", "cat": "Huevos y lácteos", "k": 60, "p": 4, "por": "1 yogur", "g": 125}, {"id": "griego", "n": "Yogur griego natural", "cat": "Huevos y lácteos", "k": 130, "p": 4, "por": "1 yogur", "g": 125}, {"id": "skyr", "n": "Skyr natural", "cat": "Huevos y lácteos", "k": 63, "p": 11, "por": "1 tarrina", "g": 150}, {"id": "yogur_pro", "n": "Yogur alto en proteínas", "cat": "Huevos y lácteos", "k": 57, "p": 9.5, "por": "1 yogur", "g": 160}, {"id": "queso_batido", "n": "Queso fresco batido 0 %", "cat": "Huevos y lácteos", "k": 46, "p": 8, "por": "1 tarrina", "g": 125}, {"id": "burgos", "n": "Queso fresco de Burgos", "cat": "Huevos y lácteos", "k": 175, "p": 12, "por": "1 tarrina", "g": 75}, {"id": "cottage", "n": "Queso cottage", "cat": "Huevos y lácteos", "k": 98, "p": 11, "por": "1 tarrina", "g": 200}, {"id": "requeson", "n": "Requesón", "cat": "Huevos y lácteos", "k": 100, "p": 12, "por": "1 tarrina", "g": 200}, {"id": "mozzarella", "n": "Mozzarella", "cat": "Huevos y lácteos", "k": 245, "p": 18, "por": "1 bola", "g": 125}, {"id": "queso_curado", "n": "Queso semicurado", "cat": "Huevos y lácteos", "k": 375, "p": 25, "por": "3 lonchas", "g": 30}, {"id": "queso_lonchas", "n": "Queso en lonchas", "cat": "Huevos y lácteos", "k": 330, "p": 22, "por": "1 loncha", "g": 20}, {"id": "queso_rallado", "n": "Queso rallado", "cat": "Huevos y lácteos", "k": 380, "p": 27, "por": "1 puñado", "g": 20}, {"id": "mantequilla", "n": "Mantequilla", "cat": "Huevos y lácteos", "k": 740, "p": 0.7, "por": "1 nuez", "g": 10}, {"id": "pan", "n": "Pan de barra", "cat": "Pan, cereales y patata", "k": 265, "p": 8.5, "por": "¼ de barra", "g": 60}, {"id": "pan_integral", "n": "Pan integral", "cat": "Pan, cereales y patata", "k": 245, "p": 9.5, "por": "1 rebanada", "g": 40}, {"id": "pan_molde", "n": "Pan de molde", "cat": "Pan, cereales y patata", "k": 260, "p": 8, "por": "2 rebanadas", "g": 60}, {"id": "tortilla_trigo", "n": "Tortilla de trigo (wrap)", "cat": "Pan, cereales y patata", "k": 300, "p": 8.5, "por": "1 unidad", "g": 40}, {"id": "arroz", "n": "Arroz (en crudo)", "cat": "Pan, cereales y patata", "k": 355, "p": 7, "por": "1 ración", "g": 80}, {"id": "pasta", "n": "Pasta (en crudo)", "cat": "Pan, cereales y patata", "k": 355, "p": 12.5, "por": "1 ración", "g": 90}, {"id": "avena", "n": "Copos de avena", "cat": "Pan, cereales y patata", "k": 375, "p": 13, "por": "1 ración", "g": 40}, {"id": "cereales", "n": "Cereales de desayuno", "cat": "Pan, cereales y patata", "k": 375, "p": 7, "por": "1 bol", "g": 40}, {"id": "quinoa", "n": "Quinoa (en crudo)", "cat": "Pan, cereales y patata", "k": 365, "p": 14, "por": "1 ración", "g": 70}, {"id": "patata", "n": "Patata", "cat": "Pan, cereales y patata", "k": 80, "p": 2, "por": "1 mediana", "g": 200}, {"id": "boniato", "n": "Boniato", "cat": "Pan, cereales y patata", "k": 86, "p": 1.6, "por": "1 mediano", "g": 200}, {"id": "galletas", "n": "Galletas María", "cat": "Pan, cereales y patata", "k": 435, "p": 7, "por": "4 galletas", "g": 24}, {"id": "lentejas", "n": "Lentejas cocidas (bote)", "cat": "Legumbres", "k": 115, "p": 9, "por": "1 ración", "g": 250}, {"id": "garbanzos", "n": "Garbanzos cocidos (bote)", "cat": "Legumbres", "k": 130, "p": 7.5, "por": "1 ración", "g": 200}, {"id": "alubias", "n": "Alubias cocidas (bote)", "cat": "Legumbres", "k": 95, "p": 6.5, "por": "1 ración", "g": 250}, {"id": "lentejas_secas", "n": "Lentejas (en seco)", "cat": "Legumbres", "k": 330, "p": 24, "por": "1 ración", "g": 80}, {"id": "tofu", "n": "Tofu firme", "cat": "Legumbres", "k": 130, "p": 14, "por": "½ bloque", "g": 200}, {"id": "edamame", "n": "Edamame pelado", "cat": "Legumbres", "k": 120, "p": 12, "por": "1 ración", "g": 150}, {"id": "hummus", "n": "Hummus", "cat": "Legumbres", "k": 260, "p": 7, "por": "2 cucharadas", "g": 60}, {"id": "platano", "n": "Plátano", "cat": "Fruta", "k": 90, "p": 1.1, "por": "1 unidad", "g": 120}, {"id": "manzana", "n": "Manzana", "cat": "Fruta", "k": 52, "p": 0.3, "por": "1 unidad", "g": 160}, {"id": "naranja", "n": "Naranja", "cat": "Fruta", "k": 47, "p": 0.9, "por": "1 unidad", "g": 150}, {"id": "pera", "n": "Pera", "cat": "Fruta", "k": 57, "p": 0.4, "por": "1 unidad", "g": 160}, {"id": "fresas", "n": "Fresas", "cat": "Fruta", "k": 32, "p": 0.7, "por": "1 bol", "g": 150}, {"id": "uvas", "n": "Uvas", "cat": "Fruta", "k": 69, "p": 0.7, "por": "1 racimo", "g": 150}, {"id": "kiwi", "n": "Kiwi", "cat": "Fruta", "k": 61, "p": 1.1, "por": "1 unidad", "g": 75}, {"id": "frutos_rojos", "n": "Frutos rojos congelados", "cat": "Fruta", "k": 45, "p": 1, "por": "1 puñado", "g": 100}, {"id": "aguacate", "n": "Aguacate", "cat": "Fruta", "k": 160, "p": 2, "por": "½ unidad", "g": 70}, {"id": "datiles", "n": "Dátiles", "cat": "Fruta", "k": 280, "p": 2, "por": "3 unidades", "g": 30}, {"id": "tomate", "n": "Tomate", "cat": "Verdura", "k": 18, "p": 0.9, "por": "1 unidad", "g": 150}, {"id": "lechuga", "n": "Lechuga o ensalada de bolsa", "cat": "Verdura", "k": 15, "p": 1.3, "por": "1 plato", "g": 100}, {"id": "brocoli", "n": "Brócoli", "cat": "Verdura", "k": 34, "p": 2.8, "por": "1 ración", "g": 150}, {"id": "espinacas", "n": "Espinacas", "cat": "Verdura", "k": 23, "p": 2.9, "por": "1 ración", "g": 150}, {"id": "pimiento", "n": "Pimiento", "cat": "Verdura", "k": 25, "p": 1, "por": "1 unidad", "g": 150}, {"id": "cebolla", "n": "Cebolla", "cat": "Verdura", "k": 40, "p": 1.1, "por": "1 unidad", "g": 120}, {"id": "calabacin", "n": "Calabacín", "cat": "Verdura", "k": 17, "p": 1.2, "por": "1 unidad", "g": 250}, {"id": "zanahoria", "n": "Zanahoria", "cat": "Verdura", "k": 41, "p": 0.9, "por": "1 unidad", "g": 80}, {"id": "champinones", "n": "Champiñones", "cat": "Verdura", "k": 22, "p": 3.1, "por": "1 ración", "g": 150}, {"id": "judias_verdes", "n": "Judías verdes", "cat": "Verdura", "k": 31, "p": 1.8, "por": "1 ración", "g": 200}, {"id": "maiz", "n": "Maíz dulce (lata)", "cat": "Verdura", "k": 80, "p": 2.5, "por": "½ lata", "g": 70}, {"id": "aceite", "n": "Aceite de oliva", "cat": "Grasas, frutos secos y salsas", "k": 900, "p": 0, "por": "1 cucharada", "g": 10}, {"id": "almendras", "n": "Almendras", "cat": "Grasas, frutos secos y salsas", "k": 600, "p": 21, "por": "1 puñado", "g": 30}, {"id": "nueces", "n": "Nueces", "cat": "Grasas, frutos secos y salsas", "k": 655, "p": 15, "por": "1 puñado", "g": 30}, {"id": "cacahuetes", "n": "Cacahuetes", "cat": "Grasas, frutos secos y salsas", "k": 590, "p": 26, "por": "1 puñado", "g": 30}, {"id": "crema_cacahuete", "n": "Crema de cacahuete", "cat": "Grasas, frutos secos y salsas", "k": 600, "p": 25, "por": "1 cucharada", "g": 15}, {"id": "chocolate", "n": "Chocolate negro 85 %", "cat": "Grasas, frutos secos y salsas", "k": 590, "p": 10, "por": "2 onzas", "g": 20}, {"id": "miel", "n": "Miel", "cat": "Grasas, frutos secos y salsas", "k": 305, "p": 0.3, "por": "1 cucharada", "g": 15}, {"id": "tomate_frito", "n": "Tomate frito", "cat": "Grasas, frutos secos y salsas", "k": 80, "p": 1.5, "por": "3 cucharadas", "g": 80}, {"id": "mayonesa", "n": "Mayonesa", "cat": "Grasas, frutos secos y salsas", "k": 680, "p": 1, "por": "1 cucharada", "g": 15}, {"id": "monster", "n": "Monster Energy (lata 500 ml)", "cat": "Bebidas y otros", "k": 47, "p": 0, "por": "1 lata", "g": 500, "u": "ml"}, {"id": "monster_zero", "n": "Monster sin azúcar (lata 500 ml)", "cat": "Bebidas y otros", "k": 2, "p": 0, "por": "1 lata", "g": 500, "u": "ml"}, {"id": "cola", "n": "Refresco de cola", "cat": "Bebidas y otros", "k": 42, "p": 0, "por": "1 lata", "g": 330, "u": "ml"}, {"id": "zumo", "n": "Zumo de naranja", "cat": "Bebidas y otros", "k": 45, "p": 0.7, "por": "1 vaso", "g": 200, "u": "ml"}, {"id": "cerveza", "n": "Cerveza", "cat": "Bebidas y otros", "k": 43, "p": 0.5, "por": "1 caña", "g": 200, "u": "ml"}, {"id": "cafe_leche", "n": "Café con leche", "cat": "Bebidas y otros", "k": 35, "p": 2, "por": "1 taza", "g": 200, "u": "ml"}, {"id": "pizza", "n": "Pizza (comprada)", "cat": "Bebidas y otros", "k": 265, "p": 11, "por": "½ pizza", "g": 200}, {"id": "croissant", "n": "Croissant", "cat": "Bebidas y otros", "k": 410, "p": 8, "por": "1 unidad", "g": 60}, {"id": "patatas_bolsa", "n": "Patatas fritas de bolsa", "cat": "Bebidas y otros", "k": 535, "p": 6.5, "por": "1 bolsa pequeña", "g": 40}, {"id": "whey", "n": "Proteína whey (en polvo)", "cat": "Suplementos", "k": 380, "p": 78, "por": "1 cacito", "g": 30}, {"id": "batido_pro", "n": "Batido proteico preparado", "cat": "Suplementos", "k": 55, "p": 7.5, "por": "1 botella", "g": 330, "u": "ml"}];
+const uid = () => Math.random().toString(36).slice(2, 9);
+function defaults(){
+  const entreno = {};
+  for (const [d, list] of Object.entries(SEED.entreno)) entreno[d] = list.map(([n, s]) => ({id: uid(), n, s}));
+  const habitos = SEED.habitos.map(n => ({id: uid(), n}));
+  const C = {
+    ver: 2, inicio: iso(new Date()),
+    horario: SEED.horario.map(([ini, fin, act]) => ({id: uid(), ini, fin, act, alarma: true})),
+    habitos, entreno,
+    objetivos: SEED.objetivos.map(([t, re]) => ({id: uid(), t, check: (habitos.find(h => re.test(h.n)) || {}).id || "", hito: ""})),
+    ajustes: {aviso: 5, volumen: 0.7, recordatorio: "23:30", sonido: true, modo: "sonido"},
+    protKg: 1.8, perfil: {peso: 73, altura: 182, edad: 25, sexo: "h", act: 1.55, meta: "ganar"}
+  };
+  linkBlocks(C); return C;
+}
+
+function linkBlocks(C){
+  const ent = C.habitos.find(h => /entreno|ejercicio/i.test(h.n));
+  C.horario.forEach(b => { if (b.check === undefined) b.check = ent && /ejercicio|entreno/i.test(b.act) ? ent.id : ""; });
+}
+/* pasa datos guardados con versiones anteriores al formato actual */
+function migrate(){
+  const C = st.cfg; st.cuaderno ||= []; st.misRecetas ||= []; delete st.cocina;
+  let changed = false;
+  if (!C.inicio) { const ks = Object.values(st.meses).flatMap(m => Object.keys(m)).sort(); C.inicio = ks[0] && ks[0] < today() ? ks[0] : today(); changed = true; }
+  if (!C.perfil) { C.perfil = {peso: C.peso || 73, altura: 182, edad: 25, sexo: "h", act: 1.55, meta: "ganar"}; C.protKg ||= 1.8; changed = true; }
+  if ((C.ver || 1) >= 2) return changed;
+  C.habitos.forEach(h => { if (h.n === "He hecho ejercicio") h.n = "He seguido el entreno"; });
+  if (C.horario.some(b => /^Revisar mensajes/.test(b.act))) C.horario = SEED.horario.map(([ini, fin, act]) => ({id: uid(), ini, fin, act, alarma: true}));
+  linkBlocks(C);
+  const guess = o => { const t = (o.t || "") + " " + (o.a || ""); const h = C.habitos.find(h => (/ejercicio|hipertrofia|entreno/i.test(t) && /entreno|ejercicio/i.test(h.n)) || (/idioma/i.test(t) && /idioma/i.test(h.n))); return h ? h.id : ""; };
+  C.objetivos = (C.objetivos || []).map(o => ({id: o.id || uid(), t: /^Ejercicio – Rutina de hipertrofia$/.test(o.t) ? "Completar la rutina de hipertrofia" : o.t, check: o.check ?? guess(o), hito: o.hito || ""}));
+  C.ver = 2; return true;
+}
+
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const addD = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const toMin = t => { const [h, m] = String(t || "0:0").split(":").map(Number); return (h||0)*60 + (m||0); };
+const endMin = b => { const s = toMin(b.ini), e = toMin(b.fin); return e <= s ? e + 1440 : e; };
+const DOW = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+const DOWS = ["L","M","X","J","V","S","D"];
+const MES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const today = () => iso(new Date());
+const nowMin = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
+const color = p => p == null ? "var(--line)" : p >= 85 ? "var(--g)" : p >= 70 ? "var(--y)" : p >= 50 ? "var(--o)" : "var(--r)";
+const longDate = s => { const d = parse(s); return `${DOW[d.getDay()]} ${d.getDate()} de ${MES[d.getMonth()]}`; };
+function weekStart(s){ const d = parse(s); const k = (d.getDay()+6)%7; d.setDate(d.getDate()-k); return iso(d); }
+function weekKey(s){ const d = parse(s); d.setDate(d.getDate()+3-((d.getDay()+6)%7)); const y = d.getFullYear(); const w1 = new Date(y,0,4);
+  const w = 1 + Math.round(((d - w1)/864e5 - 3 + ((w1.getDay()+6)%7))/7); return `${y}-W${pad(w)}`; }
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const BELL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10.3 20a1.9 1.9 0 003.4 0"/></svg>';
+
+/* ---------- estado y guardado ---------- */
+let st = {cfg: defaults(), semanas: {}, meses: {}, cuaderno: [], misRecetas: []};
+const S = {mode: "local", db: null, col: null};
+const LKEY = "mi-rutina-v1";
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+const dirty = new Set(); let saveT = null, saving = false;
+function setSync(t){ const el = $("#sync"); if (el) { el.textContent = t; el.dataset.s = /Guardado/.test(t) ? "Guardado" : t.split(",")[0].replace("…", "…"); } }
+function mark(doc){ if (doc === "config") scheduleSoon(); dirty.add(doc); lsSet(LKEY, JSON.stringify(st)); clearTimeout(saveT); saveT = setTimeout(flush, 700); setSync("Guardando…"); }
+const markDay = ds => mark("m-" + ds.slice(0, 7));
+function body(k){
+  if (k === "config") return {v: 1, cfg: st.cfg};
+  if (k === "semanas") return {s: st.semanas};
+  if (k === "cuaderno") return {c: st.cuaderno || []};
+  if (k === "misrecetas") return {r: st.misRecetas || []};
+  return {dias: st.meses[k.slice(2)] || {}};
+}
+async function flush(){
+  if (saving) { saveT = setTimeout(flush, 400); return; }
+  saving = true;
+  try {
+    while (dirty.size) {
+      const k = [...dirty][0]; dirty.delete(k);
+      if (S.mode === "db") {
+        try { await S.col.doc(k).set(body(k)); }
+        catch (e) {
+          if (e && e.code === "invalid_argument") { S.mode = "local"; }
+          else { dirty.add(k); saveT = setTimeout(flush, 5000); setSync("Sin conexión, reintentando…"); saving = false; return; }
+        }
+      }
+    }
+    setSync(S.mode === "db" ? "Guardado en tu cuenta" : "Guardado en este navegador");
+  } finally { saving = false; }
+}
+function withTimeout(p, ms){ return Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("timeout")), ms))]); }
+async function load(){
+  const local = (() => { try { return JSON.parse(lsGet(LKEY) || "null"); } catch(e){ return null; } })();
+  try {
+    if (window.claude && claude.use) {
+      const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+      const id = user ? await user.id() : null;
+      if (db && id) { S.db = db; S.col = db.collection("data/users/" + id); S.mode = "db"; }
+    }
+  } catch(e) {}
+  if (S.mode === "db") {
+    try {
+      const snap = await withTimeout(S.col.get(), 10000);
+      if (!snap.empty) {
+        const next = {cfg: null, semanas: {}, meses: {}, cuaderno: [], misRecetas: []};
+        for (const d of snap.docs) {
+          const v = d.data() || {};
+          if (d.id === "config") next.cfg = v.cfg;
+          else if (d.id === "semanas") next.semanas = v.s || {};
+          else if (d.id === "cuaderno") next.cuaderno = v.c || [];
+          else if (d.id === "misrecetas") next.misRecetas = v.r || [];
+          else if (d.id.startsWith("m-")) next.meses[d.id.slice(2)] = v.dias || {};
+        }
+        if (next.cfg) { st = next; return; }
+      }
+      if (local && local.cfg) { st = local; mark("config"); mark("semanas"); Object.keys(st.meses).forEach(m => mark("m-" + m)); return; }
+      mark("config"); return;
+    } catch(e) { setSync("No se pudo conectar: usando copia local"); }
+  }
+  if (local && local.cfg) st = local;
+}
+function getDay(ds, create){
+  const m = ds.slice(0, 7);
+  if (!st.meses[m]) { if (!create) return null; st.meses[m] = {}; }
+  if (!st.meses[m][ds]) { if (!create) return null; st.meses[m][ds] = {h:{}, e:{}, nota:""}; }
+  const r = st.meses[m][ds]; r.h ||= {}; r.e ||= {}; return r;
+}
+function pct(ds){
+  const hs = st.cfg.habitos; if (!hs.length) return null;
+  const r = getDay(ds, false);
+  if (!r || !Object.keys(r.h).length) return ds <= today() && ds >= (st.cfg.inicio || today()) ? 0 : null;
+  return Math.round(100 * hs.filter(h => r.h[h.id]).length / hs.length);
+}
+const hoyMarcado = () => { const r = getDay(today(), false); return !!(r && Object.keys(r.h).length); };
+const avg = a => { const v = a.filter(x => x != null); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length) : null; };
+const modo = () => st.cfg.ajustes.modo || (st.cfg.ajustes.sonido === false ? "mensaje" : "sonido");
+const sortH = () => st.cfg.horario.sort((a, b) => toMin(a.ini) - toMin(b.ini));
+
+/* ---------- alarmas ---------- */
+let actx = null, audioOK = false;
+function unlockAudio(){
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    audioOK = true; $("#sndNote").hidden = true;
+  } catch(e){}
+}
+document.addEventListener("pointerdown", unlockAudio, {capture: true});
+document.addEventListener("keydown", unlockAudio, {capture: true});
+function chime(){
+  if (NATIVE) return;
+  if (!actx || modo() !== "sonido") return;
+  const v = st.cfg.ajustes.volumen ?? .7, t0 = actx.currentTime;
+  [880, 1175, 1568, 1175].forEach((f, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+    const t = t0 + i * .22; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.35 * v, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .5);
+    o.start(t); o.stop(t + .55);
+  });
+}
+const FKEY = "mi-rutina-fired";
+let fired = (() => { try { const o = JSON.parse(lsGet(FKEY) || "{}"); return o.d === today() ? new Set(o.k) : new Set(); } catch(e){ return new Set(); } })();
+function alarmsFor(ds){
+  const A = st.cfg.ajustes, out = [];
+  for (const b of st.cfg.horario) {
+    if (!b.alarma) continue;
+    const t = toMin(b.ini);
+    out.push({key: `${ds}|${b.id}`, at: t, title: b.act, block: b.id, time: b.ini});
+    if (A.aviso > 0 && t - A.aviso >= 0) out.push({key: `${ds}|${b.id}|pre`, at: t - A.aviso, title: `En ${A.aviso} min: ${b.act}`, time: b.ini, pre: true, block: b.id});
+  }
+  if (A.recordatorio) out.push({key: `${ds}|rec`, at: toMin(A.recordatorio), title: "Rellena los checks de hoy", time: A.recordatorio, rec: true});
+  return out.sort((a, b) => a.at - b.at);
+}
+function nextAlarm(){
+  const m = nowMin(), td = alarmsFor(today()).filter(a => a.at > m && !a.pre);
+  if (td.length) return td[0];
+  const tm = alarmsFor(addD(today(), 1)).filter(a => !a.pre);
+  return tm[0] ? {...tm[0], tomorrow: true} : null;
+}
+let queue = [], ringT = null, flashT = null;
+function fire(a){
+  fired.add(a.key); lsSet(FKEY, JSON.stringify({d: today(), k: [...fired]}));
+  if (NATIVE) return; /* en el móvil avisa el sistema */
+  queue.push(a); showAlarm();
+  if (DESK.notify) DESK.d.notification.show({body: `${a.time} · ${a.title}`}).catch(() => {});
+  if (modo() === "sonido") chime();
+  if (modo() !== "mensaje") { try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch(e){} }
+  setTimeout(() => { queue = queue.filter(q => q !== a); showAlarm(); }, 90000);
+}
+function linkedCheck(blockId){ const b = st.cfg.horario.find(b => b.id === blockId); return b && st.cfg.habitos.find(h => h.id === b.check); }
+function avisoHint(a){ const h = linkedCheck(a.block); return h ? `Toca para marcar «${h.n}»` : a.rec ? "Toca para ir a tus checks" : "Toca para abrir la app"; }
+function showAlarm(){
+  $("#ovl").innerHTML = queue.length ? `<div class="toasts" role="status">${queue.map((a, i) => `<div class="toast">
+    <button class="tb" data-act="al-done" data-i="${i}"><span class="num">${esc(a.time)}</span><span><b>${esc(a.title)}</b><small>${esc(avisoHint(a))}</small></span></button>
+    <button class="tx" data-act="al-close" data-i="${i}" aria-label="Cerrar aviso">✕</button></div>`).join("")}</div>` : "";
+}
+function closeAlarm(i){ queue.splice(+i || 0, 1); showAlarm(); }
+let lastMin = -1, lastDay = today();
+function tick(){
+  const d = new Date(), m = d.getHours()*60 + d.getMinutes(), td = iso(d);
+  $("#clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (td !== lastDay) { if (sel === lastDay) sel = td; lastDay = td; fired = new Set(); render(); }
+  for (const a of alarmsFor(td)) if (m >= a.at && m <= a.at + 2 && !fired.has(a.key)) fire(a);
+  const now = Date.now();
+  if (m !== lastMin) { lastMin = m; if (view === "dia" && sel === td) renderTimeline(); updateTray(); }
+}
+
+/* ---------- app Android: alarmas nativas ---------- */
+const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+const LN = NATIVE ? Capacitor.Plugins.LocalNotifications : null;
+const NAT = {perm: "prompt", exact: "granted", count: 0, err: ""};
+let LOADED = false; const pendingTaps = [];
+const chan = () => "aviso-" + modo();
+const quiet = () => modo() === "sonido" ? {} : {sound: "silencio.wav"};
+async function nativeInit(){
+  if (!LN) return;
+  try {
+    await LN.createChannel({id: "aviso-sonido", name: "Avisos con sonido", description: "Mensaje con sonido y vibración", importance: 4, visibility: 1, vibration: true, lights: true});
+    await LN.createChannel({id: "aviso-vibracion", name: "Avisos con vibración", description: "Mensaje con vibración, sin sonido", importance: 4, visibility: 1, vibration: true, sound: "silencio.wav"});
+    await LN.createChannel({id: "aviso-mensaje", name: "Avisos silenciosos", description: "Solo el mensaje", importance: 4, visibility: 1, vibration: false, sound: "silencio.wav"});
+    let p = await LN.checkPermissions();
+    if (p.display !== "granted") p = await LN.requestPermissions();
+    NAT.perm = p.display;
+    try { const ex = await LN.checkExactNotificationSetting(); NAT.exact = ex.exact_alarm; } catch(e){}
+    LN.addListener("localNotificationActionPerformed", ev => {
+      const x = (ev && ev.notification && ev.notification.extra) || {};
+      if (LOADED) markFromAviso(x.block); else pendingTaps.push(x.block || null);
+    });
+    if (window.Capacitor.Plugins.App) Capacitor.Plugins.App.addListener("resume", async () => { try { const ex = await LN.checkExactNotificationSetting(); if (ex.exact_alarm !== NAT.exact) { NAT.exact = ex.exact_alarm; await scheduleNative(); } } catch(e){} if (view === "ajustes") render(); });
+    await scheduleNative();
+  } catch(e) { NAT.err = String(e && e.message || e); }
+  if (view === "ajustes") render();
+}
+let schedT = null;
+function scheduleSoon(){ if (!LN) return; clearTimeout(schedT); schedT = setTimeout(scheduleNative, 800); }
+let schedChain = Promise.resolve();
+function scheduleNative(){ schedChain = schedChain.then(doSchedule, doSchedule); return schedChain; }
+async function doSchedule(){
+  if (!LN || NAT.perm !== "granted") return;
+  try {
+    const pend = await LN.getPending();
+    const ids = (pend.notifications || []).filter(n => n.id < 9000).map(n => ({id: n.id}));
+    if (ids.length) await LN.cancel({notifications: ids});
+    const ch = chan();
+    const list = alarmsFor(today()).map((a, i) => ({
+      id: 100 + i, title: a.pre ? a.title : a.rec ? "Mi Rutina" : a.title,
+      body: a.rec ? "Toca para ir a tus checks de hoy" : (a.pre ? `Empieza a las ${a.time}` : `Ahora · ${a.time}`) + (linkedCheck(a.block) ? ` · toca para marcar «${linkedCheck(a.block).n}»` : ""),
+      channelId: ch, ...quiet(), smallIcon: "ic_stat_alarm", iconColor: "#2440e6", autoCancel: true,
+      schedule: {on: {hour: Math.floor(a.at / 60), minute: a.at % 60}, allowWhileIdle: true},
+      extra: {block: a.block || null, pre: !!a.pre, rec: !!a.rec}
+    }));
+    if (list.length) await LN.schedule({notifications: list});
+    NAT.count = list.length; NAT.err = "";
+  } catch(e) { NAT.err = String(e && e.message || e); }
+  if (view === "ajustes") render();
+}
+
+/* ---------- escritorio (notificaciones y barra de menús) ---------- */
+const DESK = {d: null, notify: false, tray: false, install: "unavailable"};
+async function initDesktop(){
+  try {
+    const d = await claude.use("desktop"); if (!d) return; DESK.d = d;
+    if (d.notification) {
+      const ps = await d.permissions.state();
+      DESK.notify = ps.notifications === "granted"; DESK.tray = ps["menu-bar"] === "granted";
+      d.app.dock.setIcon(drawIcon()).catch(() => {});
+      updateTray(true);
+    } else if (d.install) DESK.install = await d.install.state();
+    if (view === "ajustes") render();
+  } catch(e){}
+}
+function drawIcon(){
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#2440e6"; g.beginPath(); g.roundRect(8, 8, 240, 240, 54); g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = 18; g.lineCap = "round";
+  g.beginPath(); g.arc(128, 128, 78, 0, Math.PI*2); g.stroke();
+  g.beginPath(); g.moveTo(128, 128); g.lineTo(128, 78); g.moveTo(128, 128); g.lineTo(166, 150); g.stroke();
+  return c.toDataURL("image/png");
+}
+let trayTitle = "";
+function updateTray(force){
+  if (!DESK.tray || !DESK.d) return;
+  const n = nextAlarm(), t = n ? `${n.time} ${n.title}`.slice(0, 30) : "Mi Rutina";
+  if (t === trayTitle && !force) return; trayTitle = t;
+  DESK.d.tray.set({title: t, toolTip: "Próximo aviso", menu: [
+    {label: "Abrir Mi Rutina", click: () => DESK.d.window.show()},
+    {label: "Silenciar avisos", type: "checkbox", checked: modo() !== "sonido", click: () => { const m = modo() === "sonido" ? "mensaje" : "sonido"; st.cfg.ajustes.modo = m; st.cfg.ajustes.sonido = m === "sonido"; mark("config"); updateTray(true); }}
+  ]}).catch(() => { DESK.tray = false; });
+}
+
+/* ---------- vistas ---------- */
+let recSel = null, recFil = "Todas", foodDay = today();
+let view = "dia", sel = today(), calM = today().slice(0, 7), wkSel = weekStart(today()), exSel = "";
+let observers = [], lastView = "";
+function render(){
+  const hd = document.querySelector("header"); if (hd) document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px");
+  const y = window.scrollY;
+  requestAnimationFrame(() => { if (Math.abs(window.scrollY - y) > 2 && view === lastView) window.scrollTo(0, y); lastView = view; });
+  observers.forEach(o => o.disconnect()); observers = [];
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === view));
+  const app = $("#app");
+  if (view === "dia") app.innerHTML = vDia();
+  else if (view === "calendario") app.innerHTML = vCal();
+  else if (view === "progreso") { app.innerHTML = vProg(); drawCharts(); }
+  else if (view === "recetas") { app.innerHTML = vRecetas(); pintarFotos(); }
+  else app.innerHTML = vAjustes();
+  if (view === "dia") renderTimeline();
+}
+function ringSvg(p){
+  const r = 40, c = 2 * Math.PI * r, v = p ?? 0;
+  return `<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--line)" stroke-width="10"/>
+  <circle cx="48" cy="48" r="${r}" fill="none" stroke="${color(p)}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 48 48)"/></svg>`;
+}
+function vDia(){
+  const r = getDay(sel, false) || {h:{}, e:{}, nota:""};
+  const p = pct(sel), isT = sel === today(), dname = DOW[parse(sel).getDay()];
+  const ex = st.cfg.entreno[dname] || [];
+  const n = isT ? nextAlarm() : null;
+  const done = st.cfg.habitos.filter(h => r.h[h.id]).length;
+  return `<div class="top"><div><h1>${esc(longDate(sel))}</h1>
+    <p class="sub ${isT ? "dup" : ""}">${isT ? (n ? `Próximo aviso: <b class="num">${esc(n.time)}</b> ${esc(n.title)}${n.tomorrow ? " (mañana)" : ""}` : "Sin avisos activos") : (sel < today() ? "Registro de un día pasado" : "Día futuro")}</p></div>
+    <div class="daynav"><button class="btn ico" data-act="prev" aria-label="Día anterior">‹</button>${isT ? "" : '<button class="btn" data-act="hoy">Hoy</button>'}<button class="btn ico" data-act="next" aria-label="Día siguiente">›</button></div></div>
+  <div id="hero"></div>
+  <div class="day">
+    <section class="card a-tl"><h2>Horario</h2><ul class="tl" id="tl"></ul></section>
+      <section class="card a-hab"><div class="ring">${ringSvg(p)}<div><div class="big num" style="color:${color(p)}">${p == null ? "—" : p + " %"}</div><div class="hint">${done} de ${st.cfg.habitos.length} checks del día</div></div></div>
+        <div class="habits" style="margin-top:16px">${st.cfg.habitos.map(h => `<button class="hab ${r.h[h.id] ? "on" : ""}" data-act="hab" data-id="${esc(h.id)}" aria-pressed="${!!r.h[h.id]}"><span class="chk ${r.h[h.id] ? "on" : ""}">${r.h[h.id] ? CHECK : ""}</span>${esc(h.n)}</button>`).join("") || '<p class="empty">Añade checks en Ajustes.</p>'}</div></section>
+      <section class="card a-ent"><h2>Entreno · ${esc(dname)}</h2>${ex.length ? ex.map(x => { const e = r.e[x.id] || {}; const prev = lastKg(x.n, sel);
+        return `<div class="ex"><button class="chk ${e.h ? "on" : ""}" data-act="ex" data-id="${esc(x.id)}" aria-label="Hecho">${e.h ? CHECK : ""}</button><div><div class="n">${esc(x.n)}</div><div class="s">${esc(x.s)}${prev != null ? ` · antes ${esc(prev)} kg` : ""}</div>${(v => `<a class="vid" href="${esc(v.u)}" target="_blank" rel="noopener">${v.own ? "Ver vídeo de ejemplo" : "Buscar vídeo"}</a>`)(videoUrl(x))}</div>
+        <input type="number" inputmode="decimal" step="0.5" min="0" placeholder="kg" aria-label="Carga en kg" data-f="kg" data-id="${esc(x.id)}" value="${e.kg ?? ""}"></div>`; }).join("") : '<p class="empty">Día de descanso.</p>'}</section>
+      <section class="card a-not"><h2>Notas del día</h2>
+        <textarea data-f="nota" placeholder="Cómo te has sentido, qué ha ido bien o mal…" aria-label="Notas del día">${esc(r.nota)}</textarea></section>
+  </div>`;
+}
+function metas(){
+  const P = st.cfg.perfil;
+  const bmr = 10 * P.peso + 6.25 * P.altura - 5 * P.edad + (P.sexo === "m" ? -161 : 5);
+  const tdee = bmr * P.act, adj = {ganar: 300, mantener: 0, perder: -400}[P.meta] || 0;
+  const kcal = Math.round((tdee + adj) / 50) * 50, prot = Math.round(P.peso * (st.cfg.protKg || 1.8));
+  const grasa = Math.round(kcal * 0.27 / 9), hc = Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4));
+  return {kcal, prot, grasa, hc, tdee: Math.round(tdee / 10) * 10, adj};
+}
+const fmt = n => Math.round(n).toLocaleString("es-ES");
+const fmt1 = n => (Math.round(n * 10) / 10).toLocaleString("es-ES");
+function meter(lbl, v, obj, unit){
+  const pc = Math.min(100, Math.round(100 * v / obj)), ok = v >= obj;
+  return `<div class="meter"><span class="hint">${lbl}</span><div class="num mv">${fmt(v)} <span>/ ${fmt(obj)} ${unit}</span></div>
+    <div class="pt"><i style="width:${pc}%;background:${ok ? "var(--g)" : "var(--acc)"}"></i></div></div>`;
+}
+const ALIMENTOS_TODOS = ALIMENTOS;
+let csub = "hoy", fq = "", fcat = "Todos", fopen = "", rq = "", rdif = "Todas", cq = "", cEdit = null, cDel = "";
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function snack(t){
+  let el = $("#snack"); if (!el) { el = document.createElement("div"); el.id = "snack"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+  el.textContent = t; el.classList.add("on"); clearTimeout(snack.t); snack.t = setTimeout(() => el.classList.remove("on"), 1800);
+}
+function addFood(n, k, p){
+  const d = getDay(foodDay, true); delete d.demo; (d.comida ||= []).push({n, k: Math.round(k), p: Math.round(p * 10) / 10}); markDay(foodDay);
+  try { navigator.vibrate && navigator.vibrate(8); } catch(e){}
+  snack(`Añadido: ${n} · ${fmt(k)} kcal · ${fmt1(p)} g`);
+}
+function foodRows(){
+  const q = norm(fq.trim());
+  const l = ALIMENTOS.filter(a => (fcat === "Todos" || a.cat === fcat) && (!q || norm(a.n).includes(q)));
+  if (!l.length) return '<p class="empty">No hay ningún alimento con ese nombre. En «Hoy» puedes apuntarlo a mano.</p>';
+  return l.map(a => { const k = a.k * a.g / 100, p = a.p * a.g / 100, open = fopen === a.id;
+    return `<div class="fo"><button class="alb" data-act="food-open" data-id="${a.id}" aria-expanded="${open}"><span class="an">${esc(a.n)}${a.cat === "Suplementos" ? ' <span class="tag">suplemento</span>' : ""}</span>
+      <span class="ap">${esc(a.por)} (${a.g} ${a.u || "g"}) · <b>${fmt(k)} kcal · ${fmt1(p)} g prot.</b></span>
+      <span class="a100">Por 100 ${a.u || "g"}: ${fmt(a.k)} kcal · ${fmt1(a.p)} g de proteína</span></button>
+      <button class="btn ico addb" data-act="food-por" data-id="${a.id}" aria-label="Añadir ${esc(a.por)} de ${esc(a.n)}">+</button>
+      ${open ? `<div class="ag"><label class="f">Cantidad (${a.u || "g"})<input type="number" inputmode="numeric" id="fg-${a.id}" value="${a.g}" min="1"></label><button class="btn pri" data-act="food-g" data-id="${a.id}">Añadir</button></div>` : ""}</div>`; }).join("");
+}
+function recRows(){
+  const q = norm(rq.trim());
+  const l = allRec().filter(r => (recFil === "Todas" || r.tipo === recFil) && (rdif === "Todas" || r.dif === rdif) && (!q || norm(r.n + " " + r.ing.join(" ")).includes(q))).sort((a, b) => b.prot - a.prot);
+  if (!l.length) return '<p class="empty">Ninguna receta coincide.</p>';
+  return l.map(r => { const v = valoracion(r.id);
+    return `<button class="rcard ${probada(r.id) ? "done" : ""}" data-act="rec-open" data-id="${r.id}">${probada(r.id) ? '<span class="tick" aria-label="Ya la has probado">✓</span>' : ""}
+      <span class="hint">${esc(r.tipo)} · ${r.min ? r.min + " min · " : ""}<span class="dif d-${norm(r.dif)}">${esc(r.dif)}</span></span><b>${esc(r.n)}</b><span class="rp">${r.prot} g proteína · ${r.kcal} kcal</span>
+      ${v ? `<span class="rv">${stars(v.media)} <span class="hint">${fmt1(v.media)} · la has hecho ${v.n === 1 ? "1 vez" : v.n + " veces"}</span></span>` : ""}${r.sup ? '<span class="tag">con proteína en polvo</span>' : ""}${r.mine ? '<span class="tag">tuya</span>' : ""}</button>`; }).join("");
+}
+function resumen(M){
+  const P = st.cfg.perfil, sem = P.peso * 0.0035, ptoma = Math.round(M.prot / 4);
+  const peso = P.meta === "ganar" ? `Pésate una vez por semana, en ayunas. Lo ideal es subir unos <b>${fmt1(sem * 4.3)} kg al mes</b>: si en 3–4 semanas no subes, añade 200 kcal; si subes mucho más rápido, quita 200.`
+    : P.meta === "perder" ? `Pésate una vez por semana, en ayunas. Lo razonable es bajar unos <b>${fmt1(sem * 4.3)} kg al mes</b>; si bajas más rápido, come un poco más para no perder músculo.`
+    : "Pésate una vez por semana: si tu peso se mantiene estable, vas bien.";
+  return `<div class="res"><h3 class="h3" style="margin-top:0">Lo importante para ti</h3><ul>
+    <li><b>Come unas ${fmt(M.kcal)} kcal al día.</b> ${M.adj > 0 ? `Tu cuerpo gasta unas ${fmt(M.tdee)}; los ${M.adj} de más son para construir músculo.` : M.adj < 0 ? `Tu cuerpo gasta unas ${fmt(M.tdee)}; comer ${-M.adj} menos hace que use grasa.` : "Es lo que gasta tu cuerpo al día."}</li>
+    <li><b>Llega a ${M.prot} g de proteína.</b> Repártelos en 4 comidas de unos ${ptoma} g: por ejemplo, un filete de pollo, 2 latas de atún, un skyr con 2 huevos, o una ración de carne picada.</li>
+    <li>El resto, como referencia: unos <b>${M.hc} g de hidratos</b> (arroz, pasta, pan, patata, avena, fruta) y unos <b>${M.grasa} g de grasa</b> (aceite, frutos secos, huevo, queso). No hace falta contarlos al gramo.</li>
+    <li>${peso}</li>
+    <li>Bebe unos <b>${fmt1(P.peso * 0.035)} litros de agua</b> al día, más si sudas al entrenar, y duerme 7–8 horas: es cuando se construye el músculo.</li>
+  </ul><p class="hint">Son estimaciones para orientarte, no una dieta médica.</p></div>`;
+}
+
+/* ---------- cuaderno: fotos en el dispositivo (IndexedDB) ---------- */
+const IDB = (() => {
+  let dbp = null;
+  const open = () => dbp ||= new Promise((res, rej) => { try { const r = indexedDB.open("mi-rutina", 1); r.onupgradeneeded = () => r.result.createObjectStore("fotos"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e) { rej(e); } });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction("fotos", mode), q = fn(t.objectStore("fotos")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+  return {put: (k, v) => tx("readwrite", s => s.put(v, k)), get: k => tx("readonly", s => s.get(k)), del: k => tx("readwrite", s => s.delete(k))};
+})();
+const fotoURL = new Map();
+async function fotoDe(id){
+  if (fotoURL.has(id)) return fotoURL.get(id);
+  try { const b = await IDB.get(id); if (!b) return null; const u = URL.createObjectURL(b); fotoURL.set(id, u); return u; } catch(e) { return null; }
+}
+async function pintarFotos(){
+  for (const img of document.querySelectorAll("img[data-foto]")) { const u = await fotoDe(img.dataset.foto); if (u) { img.src = u; img.closest(".ph")?.classList.add("ok"); } }
+}
+async function reducirFoto(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const sc = Math.min(1, 1100 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(res, "image/jpeg", 0.78));
+  } finally { URL.revokeObjectURL(url); }
+}
+const allRec = () => RECETAS.concat(st.misRecetas || []);
+const findRec = id => allRec().find(x => x.id === id);
+const probada = id => (st.cuaderno || []).some(e => e.rid === id);
+const fotoReceta = id => (st.cuaderno || []).filter(e => e.rid === id && e.foto).sort((a, b) => b.f < a.f ? -1 : 1)[0];
+let rEdit = null, rDel = "", riq = "", cPick = false, cpq = "";
+function macrosItems(items){ let k = 0, p = 0; for (const it of items) { const a = it.a && ALIMENTOS_TODOS.find(x => x.id === it.a); if (a) { k += a.k * it.g / 100; p += a.p * it.g / 100; } } return {k: Math.round(k / 5) * 5, p: Math.round(p)}; }
+function itemTxt(it){ const a = it.a && ALIMENTOS_TODOS.find(x => x.id === it.a); return a ? `${it.g} ${a.u || "g"} de ${a.n.toLowerCase()}` : it.t; }
+function formReceta(){
+  const e = rEdit, m = macrosItems(e.items), q = norm(riq.trim());
+  const res = q ? ALIMENTOS.filter(a => norm(a.n).includes(q)).slice(0, 6) : [];
+  return `<section class="card cform"><h2>${e.id ? "Editar receta" : "Nueva receta"}</h2>
+    <label class="f">Nombre<input type="text" id="re-n" value="${esc(e.n || "")}" placeholder="Ej.: Pollo con verduras de mi madre"></label>
+    <div class="set" style="margin-top:10px">
+      <label class="f">Tipo<select id="re-tipo">${["Desayuno", "Comida", "Cena", "Picoteo"].map(t => `<option ${e.tipo === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="f">Dificultad<select id="re-dif">${["Fácil", "Media", "Elaborada"].map(t => `<option ${e.dif === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="f">Minutos<input type="number" inputmode="numeric" id="re-min" value="${e.min || ""}" placeholder="20"></label></div>
+    <h3 class="h3">Ingredientes (1 ración)</h3>
+    ${e.items.length ? `<div class="flist">${e.items.map((it, i) => { const a = it.a && ALIMENTOS_TODOS.find(x => x.id === it.a);
+      return `<div class="fi ri">${a ? `<span>${esc(a.n)}</span><input type="number" inputmode="numeric" class="rg" id="rg-${i}" value="${it.g}" aria-label="Cantidad de ${esc(a.n)}"><span class="num">${a.u || "g"}</span>` : `<span style="grid-column:span 3">${esc(it.t)}</span>`}
+        <button class="btn ico del" data-act="ri-del" data-i="${i}" aria-label="Quitar ingrediente">✕</button></div>`; }).join("")}</div>` : '<p class="empty">Aún no hay ingredientes.</p>'}
+    <label class="f" style="margin-top:8px">Añadir de la lista de alimentos (calcula las calorías)<input type="search" id="ri-q" value="${esc(riq)}" placeholder="Busca: pollo, arroz, tomate…"></label>
+    <div id="ri-res" class="pick">${res.map(a => `<button class="btn sm" data-act="ri-add" data-id="${a.id}">+ ${esc(a.n)}</button>`).join("")}${q && !res.length ? '<span class="hint">No está en la lista: añádelo abajo como texto.</span>' : ""}</div>
+    <div class="ofrm2"><input type="text" id="ri-t" placeholder="Otro ingrediente (sal, especias…)"><button class="btn" data-act="ri-txt">Añadir</button></div>
+    <p class="msg" style="margin:14px 0 6px">${m.k ? `${m.k} kcal · ${m.p} g de proteína por ración` : "Añade ingredientes de la lista para calcular las calorías."}</p>
+    <details class="otro" ${e.kMan || e.pMan ? "open" : ""}><summary>Escribir las calorías a mano</summary><div class="ofrm2">
+      <input type="number" inputmode="numeric" id="re-k" value="${e.kMan || ""}" placeholder="kcal"><input type="number" inputmode="decimal" id="re-p" value="${e.pMan || ""}" placeholder="Proteína (g)"></div>
+      <p class="hint">Si los rellenas, se usan en lugar del cálculo.</p></details>
+    <label class="f" style="margin-top:12px">Pasos (uno por línea)<textarea id="re-pasos" placeholder="Corta el pollo en dados.&#10;Dóralo en la sartén…">${esc(e.pasos || "")}</textarea></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-act="re-save">Guardar receta</button><button class="btn" data-act="re-cancel">Cancelar</button>
+      ${e.id ? (rDel === e.id ? '<button class="btn del" data-act="re-del2">Sí, borrar</button>' : '<button class="btn del" data-act="re-del">Borrar</button>') : ""}</div></section>`;
+}
+function guardarCamposReceta(){
+  if (!rEdit) return; const g = id => { const el = $("#" + id); return el ? el.value : undefined; };
+  for (const [id, k] of [["re-n", "n"], ["re-tipo", "tipo"], ["re-dif", "dif"], ["re-min", "min"], ["re-pasos", "pasos"], ["re-k", "kMan"], ["re-p", "pMan"]]) { const v = g(id); if (v !== undefined) rEdit[k] = v; }
+  rEdit.items.forEach((it, i) => { const v = g("rg-" + i); if (v !== undefined && +v > 0) it.g = +v; });
+}
+const stars = v => `<span class="st" aria-label="${fmt1(v)} de 5">${[1,2,3,4,5].map(i => `<i class="${v >= i - 0.25 ? "on" : ""}">★</i>`).join("")}</span>`;
+function valoracion(rid){
+  const l = (st.cuaderno || []).filter(e => e.rid === rid && e.v); if (!l.length) return null;
+  return {n: l.length, media: l.reduce((a, e) => a + e.v, 0) / l.length};
+}
+function pickRows(){
+  const q = norm(cpq.trim());
+  const l = allRec().filter(r => !q || norm(r.n + " " + r.ing.join(" ")).includes(q)).sort((a, b) => a.n.localeCompare(b.n, "es")).slice(0, q ? 40 : 12);
+  return l.map(r => `<button class="pk" data-act="c-pick" data-id="${r.id}"><b>${esc(r.n)}</b><span class="hint">${esc(r.tipo)} · ${r.prot} g prot.${probada(r.id) ? " · ✓ probada" : ""}</span></button>`).join("") || '<p class="empty">Ninguna receta coincide.</p>';
+}
+function platoCuaderno(e){
+  const r = e.rid && findRec(e.rid);
+  if (cPick) return `<div class="f">Elige la receta<input type="search" id="cp-q" value="${esc(cpq)}" placeholder="Buscar receta…" aria-label="Buscar receta"></div>
+    <div id="cp-list" class="pklist">${pickRows()}</div><button class="btn sm" data-act="c-pick-off" style="margin-top:8px">Cancelar</button>`;
+  if (r) return `<div class="f">Plato<div class="chosen"><span><b>${esc(r.n)}</b><span class="hint">${esc(r.tipo)} · ${r.prot} g prot.${r.mine ? " · tuya" : ""}</span></span><button class="btn sm" data-act="c-pick-on">Cambiar</button><button class="btn sm" data-act="c-norec">Quitar</button></div></div>`;
+  return `<label class="f">Plato<input type="text" id="cn" value="${esc(e.n || "")}" placeholder="Nombre del plato"></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="c-pick-on">Elegir una receta de la app</button>
+    ${e.id && !e.rid ? '<button class="btn" data-act="c-mkrec">Crear la receta de este plato</button>' : ""}</div>`;
+}
+function formCuaderno(){
+  const e = cEdit;
+  return `<section class="card cform"><h2>${e.id ? "Editar entrada" : "Nueva entrada"}</h2>
+    ${platoCuaderno(e)}
+    <div class="cfoto">${e.url ? `<img src="${esc(e.url)}" alt="Foto del plato">` : e.id && e.foto ? `<span class="ph"><img data-foto="${esc(e.id)}" alt="Foto del plato"></span>` : '<span class="nofoto">Sin foto</span>'}
+      <div class="fbtns"><label class="btn">Hacer foto<input type="file" accept="image/*" capture="environment" data-f="cfoto" hidden></label>
+      <label class="btn">Elegir de la galería<input type="file" accept="image/*" data-f="cfoto" hidden></label></div></div>
+    <div class="f" style="margin-top:12px">¿Qué tal te ha salido?<div class="rate" role="radiogroup" aria-label="Valoración">${[1,2,3,4,5].map(i => `<button class="${(e.v || 0) >= i ? "on" : ""}" data-act="c-rate" data-v="${i}" role="radio" aria-checked="${e.v === i}" aria-label="${i} de 5">★</button>`).join("")}</div></div>
+    <label class="f" style="margin-top:12px">Comentarios<textarea id="cc" placeholder="Qué cambiarías la próxima vez, cómo te ha quedado, trucos…">${esc(e.c || "")}</textarea></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-act="c-save">Guardar</button><button class="btn" data-act="c-cancel">Cancelar</button>
+      ${e.id ? (cDel === e.id ? `<button class="btn del" data-act="c-del2">Sí, borrar</button>` : `<button class="btn del" data-act="c-del">Borrar</button>`) : ""}</div></section>`;
+}
+function cuadRows(){
+  const q = norm(cq.trim());
+  const l = (st.cuaderno || []).filter(e => !q || norm(e.n + " " + e.c).includes(q)).sort((a, b) => b.f < a.f ? -1 : b.f > a.f ? 1 : b.t - a.t);
+  if (!l.length) return `<p class="empty">${(st.cuaderno || []).length ? "Nada coincide con tu búsqueda." : "Aún no hay nada. Cuando cocines algo, hazle una foto y valóralo."}</p>`;
+  return l.map(e => `<button class="centry" data-act="c-edit" data-id="${esc(e.id)}">
+      ${e.foto ? `<span class="ph"><img data-foto="${esc(e.id)}" alt=""></span>` : '<span class="ph nofoto">Sin foto</span>'}
+      <span class="cb"><b>${esc(e.n)}</b><span class="hint">${esc(longDate(e.f))}</span>${e.v ? stars(e.v) : ""}${e.c ? `<span class="cc">${esc(e.c)}</span>` : ""}</span></button>`).join("");
+}
+function vRecetas(){
+  const tabs = [["hoy", "Hoy"], ["alimentos", "Alimentos"], ["recetas", "Recetas"], ["cuaderno", "Cuaderno"]];
+  const sub = `<div class="subnav" role="tablist">${tabs.map(([v, t]) => `<button role="tab" aria-selected="${csub === v}" class="${csub === v ? "on" : ""}" data-act="csub" data-v="${v}">${t}</button>`).join("")}</div>`;
+  if (csub === "recetas" && recSel) {
+    const r = findRec(recSel); if (!r) { recSel = null; return vRecetas(); }
+    const fr = fotoReceta(r.id);
+    const v = valoracion(r.id), ult = (st.cuaderno || []).filter(e => e.rid === r.id).sort((a, b) => b.f < a.f ? -1 : 1)[0];
+    return `${sub}<button class="btn sm" data-act="rec-back">‹ Recetas</button>
+    ${fr ? `<span class="ph rph"><img data-foto="${esc(fr.id)}" alt="Tu foto de ${esc(r.n)}"></span>` : ""}
+    <div class="top" style="margin-top:14px"><div><p class="sub" style="margin:0 0 6px">${esc(r.tipo)} · ${r.min ? r.min + " min · " : ""}${esc(r.dif)} · 1 ración</p><h1>${esc(r.n)}</h1>
+      <p class="sub"><b>${r.prot} g de proteína</b> · ${r.kcal} kcal <span class="hint">(aproximado)</span>${r.mine ? ' <span class="tag">tuya</span>' : ""}</p>${r.sup ? '<p class="hint">Lleva proteína en polvo (whey).</p>' : ""}
+      ${v ? `<p class="sub">${stars(v.media)} Tu nota: ${fmt1(v.media)} · la has hecho ${v.n === 1 ? "1 vez" : v.n + " veces"}${ult && ult.c ? ` · «${esc(ult.c.slice(0, 90))}${ult.c.length > 90 ? "…" : ""}»` : ""}</p>` : ""}</div></div>
+    <div class="grid2"><section class="card"><h2>Necesitas</h2>${r.ing.length ? `<ul class="ing">${r.ing.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : '<p class="empty">Sin ingredientes apuntados.</p>'}</section>
+      <section class="card"><h2>Pasos</h2>${r.pasos.length ? `<ol class="steps">${r.pasos.map(i => `<li>${esc(i)}</li>`).join("")}</ol>` : '<p class="empty">Sin pasos apuntados.</p>'}</section></div>
+    ${r.tec ? `<div class="tec"><span class="hint">Truco</span><b>${esc(r.tec.t)}</b><p>${esc(r.tec.txt)}</p></div>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:22px"><button class="btn pri" data-act="rec-eat" data-id="${r.id}">Añadir a lo que he comido hoy</button>
+      <button class="btn" data-act="rec-cuad" data-id="${r.id}">Foto y valoración al cuaderno</button>${r.mine ? `<button class="btn" data-act="re-edit" data-id="${r.id}">Editar receta</button>` : ""}</div>`;
+  }
+  if (csub === "alimentos") return `${sub}
+    <div class="sbar"><input type="search" id="fq" placeholder="Buscar alimento: pollo, yogur, pan…" value="${esc(fq)}" aria-label="Buscar alimento"></div>
+    <div class="seg scroll1">${["Todos", ...new Set(ALIMENTOS.map(a => a.cat))].map(c => `<button class="btn sm ${c === fcat ? "pri" : ""}" data-act="fcat" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+    <p class="hint">Pulsa + para añadir una ración a lo de ${foodDay === today() ? "hoy" : esc(longDate(foodDay))}, o toca el nombre para poner otra cantidad.</p>
+    <div id="falist" class="alist">${foodRows()}</div>`;
+  if (csub === "recetas" && rEdit) return `${sub}${formReceta()}`;
+  if (csub === "recetas") return `${sub}
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><button class="btn pri" data-act="re-new">Crear receta</button><span class="hint">${(st.misRecetas || []).length ? `Tienes ${st.misRecetas.length} receta${st.misRecetas.length === 1 ? "" : "s"} tuya${st.misRecetas.length === 1 ? "" : "s"}.` : "Las que ya has probado llevan un ✓ verde."}</span></div>
+    <div class="sbar"><input type="search" id="rq" placeholder="Buscar receta o ingrediente…" value="${esc(rq)}" aria-label="Buscar receta"></div>
+    <div class="seg scroll1">${["Todas", "Desayuno", "Comida", "Cena", "Picoteo"].map(t => `<button class="btn sm ${t === recFil ? "pri" : ""}" data-act="rec-fil" data-v="${t}">${t}</button>`).join("")}</div>
+    <div class="seg scroll1">${["Todas", "Fácil", "Media", "Elaborada"].map(t => `<button class="btn sm ${t === rdif ? "pri" : ""}" data-act="rec-dif" data-v="${t}">${t === "Todas" ? "Cualquier dificultad" : t}</button>`).join("")}</div>
+    <div id="rlist" class="rgrid">${recRows()}</div>`;
+  if (csub === "cuaderno") return `${sub}
+    ${cEdit ? formCuaderno() : `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><button class="btn pri" data-act="c-new">Nueva entrada</button><span class="hint">Fotos de tus platos, con nota del 1 al 5 y comentarios.</span></div>`}
+    ${(st.cuaderno || []).length > 3 ? `<div class="sbar"><input type="search" id="cq" placeholder="Buscar en el cuaderno…" value="${esc(cq)}" aria-label="Buscar en el cuaderno"></div>` : ""}
+    <div id="clist" class="cgrid">${cuadRows()}</div>
+    ${NATIVE ? "" : '<p class="hint">Las fotos se guardan en este dispositivo.</p>'}`;
+  const M = metas(), isT = foodDay === today(), dr = getDay(foodDay, false), list = (dr && dr.comida) || [];
+  const k = list.reduce((a, e) => a + (+e.k || 0), 0), p = list.reduce((a, e) => a + (+e.p || 0), 0);
+  const fk = M.kcal - k, fp = M.prot - p;
+  const msg = list.length ? (fk <= 0 && fp <= 0 ? "Has llegado a tus dos objetivos." : `Te faltan ${fk > 0 ? fmt(fk) + " kcal" : "0 kcal"}${fp > 0 ? " y " + fmt(fp) + " g de proteína" : " (proteína cumplida)"}.`) : "Apunta lo que vayas comiendo y aquí verás cuánto te falta.";
+  const P = st.cfg.perfil;
+  return `${sub}<div class="top"><div><h1>${isT ? "Hoy" : esc(longDate(foodDay))}</h1></div>
+    <div class="daynav"><button class="btn ico" data-act="fd-prev" aria-label="Día anterior">‹</button>${isT ? "" : '<button class="btn" data-act="fd-hoy">Hoy</button>'}<button class="btn ico" data-act="fd-next" aria-label="Día siguiente">›</button></div></div>
+  <section class="meters">${meter("Calorías", k, M.kcal, "kcal")}${meter("Proteína", p, M.prot, "g")}</section>
+  <p class="msg">${msg}</p>
+  <section class="card"><h2>${isT ? "Lo que has comido" : "Lo que comiste"}</h2>
+    ${list.length ? `<div class="flist">${list.map((e, i) => `<div class="fi"><span>${esc(e.n)}</span><span class="num">${fmt(e.k)} kcal</span><span class="num">${fmt1(e.p)} g</span><button class="btn ico del" data-act="food-del" data-i="${i}" aria-label="Quitar ${esc(e.n)}">✕</button></div>`).join("")}</div>` : '<p class="empty">Aún no has apuntado nada.</p>'}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-act="csub" data-v="alimentos">Añadir alimento</button><button class="btn" data-act="csub" data-v="recetas">Añadir receta</button></div>
+    <details class="otro"><summary>Otra cosa (escribe tú las calorías)</summary>
+      <div class="ofrm"><input type="text" id="fn" placeholder="Qué has comido" aria-label="Qué has comido"><input type="number" inputmode="numeric" id="fk" placeholder="kcal" aria-label="Calorías"><input type="number" inputmode="decimal" id="fp" placeholder="Proteína (g)" aria-label="Proteína en gramos"><button class="btn pri" data-act="food-custom">Añadir</button></div>
+      <p class="hint">Las calorías de cualquier producto vienen en su etiqueta.</p></details></section>
+  <section class="card"><h2>Tus objetivos</h2>${resumen(M)}
+    <details class="otro"><summary>Cambiar mis datos (${P.peso} kg · ${P.altura} cm · ${P.edad} años)</summary><div class="set" style="margin-top:8px">
+      <label class="f">Peso (kg)<input type="number" inputmode="decimal" step="0.5" data-f="pf-peso" value="${P.peso}"></label>
+      <label class="f">Altura (cm)<input type="number" inputmode="numeric" data-f="pf-altura" value="${P.altura}"></label>
+      <label class="f">Edad<input type="number" inputmode="numeric" data-f="pf-edad" value="${P.edad}"></label>
+      <label class="f">Sexo<select data-f="pf-sexo"><option value="h" ${P.sexo === "h" ? "selected" : ""}>Hombre</option><option value="m" ${P.sexo === "m" ? "selected" : ""}>Mujer</option></select></label>
+      <label class="f">Actividad<select data-f="pf-act">${[[1.375, "Ligera (1–3 días de ejercicio)"], [1.55, "Moderada (4–6 días de ejercicio)"], [1.725, "Alta (ejercicio diario intenso)"]].map(([v, t]) => `<option value="${v}" ${P.act === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="f">Objetivo<select data-f="pf-meta">${[["ganar", "Ganar músculo"], ["mantener", "Mantener"], ["perder", "Perder grasa"]].map(([v, t]) => `<option value="${v}" ${P.meta === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="f">Proteína por kg<select data-f="protkg">${[1.6, 1.8, 2, 2.2].map(v => `<option value="${v}" ${v === (st.cfg.protKg || 1.8) ? "selected" : ""}>${String(v).replace(".", ",")} g</option>`).join("")}</select></label>
+    </div></details></section>`;
+}
+function lastKg(name, before){
+  let best = null, bd = "";
+  for (const m of Object.values(st.meses)) for (const [ds, r] of Object.entries(m)) {
+    if (ds >= before || ds <= bd) continue;
+    const dn = DOW[parse(ds).getDay()]; const list = st.cfg.entreno[dn] || [];
+    for (const x of list) if (x.n === name && r.e && r.e[x.id] && r.e[x.id].kg) { best = r.e[x.id].kg; bd = ds; }
+  }
+  return best;
+}
+function renderHero(){
+  const el = $("#hero"); if (!el) return;
+  if (sel !== today()) { el.innerHTML = ""; return; }
+  const m = nowMin(), bs = sortH();
+  const cur = bs.find(b => m >= toMin(b.ini) && m < endMin(b));
+  const nxt = bs.find(b => toMin(b.ini) > m) || bs[0];
+  const na = nextAlarm();
+  if (!cur) { el.innerHTML = nxt ? `<div class="hero"><div><div class="k">Siguiente</div><div class="w">${esc(nxt.act)}</div></div><div class="r num">${esc(nxt.ini)}</div></div>` : ""; return; }
+  const s = toMin(cur.ini), e = endMin(cur);
+  el.innerHTML = `<div class="hero" role="status"><div><div class="k">Ahora · hasta ${esc(cur.fin)}</div><div class="w">${esc(cur.act)}</div></div>
+    <div class="r num">${e - m}<span style="font-size:.4em;font-weight:600"> min</span></div><div class="prog"><i style="width:${Math.round(100*(m-s)/(e-s))}%"></i></div>
+    <div class="nx">${nxt && nxt !== cur ? `Después: <b class="num">${esc(nxt.ini)}</b> ${esc(nxt.act)}` : ""}${na ? ` · Próximo aviso ${esc(na.time)}${na.tomorrow ? " (mañana)" : ""}` : ""}</div></div>`;
+}
+function renderTimeline(){
+  renderHero();
+  const el = $("#tl"); if (!el) return;
+  const r = getDay(sel, false) || {b:{}}, isT = sel === today(), m = nowMin();
+  el.innerHTML = sortH().map(b => {
+    const s = toMin(b.ini), e = endMin(b), now = isT && m >= s && m < e, past = (isT && m >= e) || sel < today();
+    return `<li class="${now ? "now" : ""} ${past ? "past" : ""}"><div class="t num">${esc(b.ini)}<span class="te">hasta ${esc(b.fin)}</span></div>
+      <div><div class="a">${esc(b.act)}${b.alarma ? `<span class="bell" title="Aviso activado">${BELL}</span>` : ""}</div>
+      ${now ? `<div class="meta">Ahora · quedan ${e - m} min</div><div class="prog"><i style="width:${Math.round(100*(m-s)/(e-s))}%"></i></div>` : ""}</div>
+      </li>`;
+  }).join("") || '<li class="empty">Sin bloques. Créalos en Ajustes.</li>';
+}
+function vCal(){
+  const [y, mo] = calM.split("-").map(Number), first = new Date(y, mo-1, 1), off = (first.getDay()+6)%7;
+  const start = addD(iso(first), -off), td = today(), cells = [];
+  for (let i = 0; i < 42; i++) {
+    const ds = addD(start, i); if (i % 7 === 0 && ds > calM + "-31") break;
+    const p = pct(ds);
+    cells.push(`<button class="${ds === td ? "today" : ""} ${ds.slice(0,7) !== calM ? "out" : ""}" data-act="goday" data-d="${ds}" aria-label="${esc(longDate(ds))}${p != null ? ", " + p + " %" : ""}">
+      <span class="d num">${parse(ds).getDate()}</span>${p != null ? `<span class="p" style="background:${color(p)}">${p}%</span>` : ""}</button>`);
+  }
+  const days = []; for (let d = new Date(y, mo-1, 1); d.getMonth() === mo-1; d.setDate(d.getDate()+1)) days.push(iso(d));
+  const vals = days.map(pct), reg = days.filter(d => { const r = getDay(d, false); return r && Object.keys(r.h).length; }).length;
+  return `<div class="top"><div><h1>${MES[mo-1][0].toUpperCase() + MES[mo-1].slice(1)} ${y}</h1>
+    <p class="sub">Media del mes <b>${avg(vals) ?? "—"}${avg(vals) != null ? " %" : ""}</b> · ${reg} días registrados · ${days.filter(d => (pct(d) ?? 0) >= 85).length} días en verde</p></div>
+    <div class="daynav"><button class="btn ico" data-act="cprev" aria-label="Mes anterior">‹</button><button class="btn" data-act="choy">Este mes</button><button class="btn ico" data-act="cnext" aria-label="Mes siguiente">›</button></div></div>
+  <div class="cal">${DOWS.map(d => `<div class="h">${d}</div>`).join("")}${cells.join("")}</div>
+  <p class="hint">Toca un día para abrir su registro y corregir los checks.</p>`;
+}
+function streak(){
+  let n = 0, d = today(); if ((pct(d) ?? 0) < 70) d = addD(d, -1);
+  while ((pct(d) ?? -1) >= 70) { n++; d = addD(d, -1); }
+  return n;
+}
+function vProg(){
+  const td = today(), base = hoyMarcado() ? td : addD(td, -1), last7 = [...Array(7)].map((_, i) => pct(addD(base, -i))), prev7 = [...Array(7)].map((_, i) => pct(addD(base, -7-i)));
+  const a7 = avg(last7), p7 = avg(prev7), diff = a7 != null && p7 != null ? a7 - p7 : null;
+  const ws = wkSel, wdays = [...Array(7)].map((_, i) => addD(ws, i)), pws = wdays.map(d => addD(d, -7));
+  const wk = weekKey(ws), wnote = (st.semanas[wk] || {}).nota || "";
+  let exDone = 0, exTot = 0;
+  for (const d of [...Array(7)].map((_, i) => addD(weekStart(td), i))) { if (d > td) continue; const list = st.cfg.entreno[DOW[parse(d).getDay()]] || []; const r = getDay(d, false); exTot += list.length; exDone += list.filter(x => r && r.e[x.id] && r.e[x.id].h).length; }
+  const hRows = st.cfg.habitos.map(h => {
+    const cnt = (ds) => { const v = ds.map(d => getDay(d, false)).filter(r => r && Object.keys(r.h).length); return v.length ? Math.round(100 * v.filter(r => r.h[h.id]).length / v.length) : null; };
+    return {n: h.n, v: cnt(wdays), pv: cnt(pws)};
+  });
+  const rated = hRows.filter(r => r.v != null).sort((a, b) => b.v - a.v);
+  const names = exNames(); if (!names.includes(exSel)) exSel = names[0] || "";
+  const wEnd = parse(addD(ws, 6));
+  return `<div class="top"><div><h1>Tu progreso</h1><p class="sub">Basado en tus checks diarios. Un día cuenta cuando marcas al menos un check.</p></div></div>
+  <div class="kpis">
+    <div class="kpi"><div class="l">Media últimos 7 días</div><div class="v num" style="color:${color(a7)}">${a7 ?? "—"}${a7 != null ? "%" : ""}</div><div class="c">${diff == null ? "&nbsp;" : (diff >= 0 ? "+" : "") + diff + " pts vs semana anterior"}</div></div>
+    <div class="kpi"><div class="l">Racha (días ≥ 70 %)</div><div class="v num">${streak()}</div><div class="c">días seguidos</div></div>
+    <div class="kpi"><div class="l">Media de los últimos 30 días</div><div class="v num">${(v => v == null ? "—" : v + "%")(avg([...Array(30)].map((_, i) => pct(addD(base, -i)))))}</div><div class="c">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Ejercicios esta semana</div><div class="v num">${exDone}/${exTot}</div><div class="c">completados</div></div>
+  </div>
+  <section class="card"><h2>Cumplimiento diario · últimos 30 días</h2><div class="fig" id="f30"><svg></svg></div></section>
+  <div class="grid2">
+    <section class="card"><h2>Media por semana</h2><div class="rows">${[...Array(8)].map((_, i) => { const s = addD(weekStart(td), -7*(7-i)); const v = avg([...Array(7)].map((_, j) => pct(addD(s, j)))); const d = parse(s);
+      return `<div class="row"><span>Semana del ${d.getDate()} ${MES[d.getMonth()].slice(0,3)}</span><span class="v num">${v ?? "—"}${v != null ? "%" : ""}</span><div class="track"><i style="width:${v ?? 0}%;background:${color(v)}"></i></div></div>`; }).join("")}</div></section>
+    <section class="card"><h2>Resumen semanal</h2>
+      <div class="daynav" style="margin-bottom:12px"><button class="btn ico" data-act="wprev" aria-label="Semana anterior">‹</button><b style="flex:1;text-align:center">${parse(ws).getDate()} ${MES[parse(ws).getMonth()].slice(0,3)} – ${wEnd.getDate()} ${MES[wEnd.getMonth()].slice(0,3)}</b><button class="btn ico" data-act="wnext" aria-label="Semana siguiente">›</button></div>
+      <p class="hint" style="margin-top:0">Media <b>${avg(wdays.map(pct)) ?? "—"}${avg(wdays.map(pct)) != null ? " %" : ""}</b>${rated.length ? ` · Mejor: <b>${esc(rated[0].n)}</b> · A mejorar: <b>${esc(rated[rated.length-1].n)}</b>` : ""}. La raya marca la semana anterior.</p>
+      <div class="rows">${hRows.map(r => `<div class="row"><span>${esc(r.n)}</span><span class="v num">${r.v ?? "—"}${r.v != null ? "%" : ""}</span><div class="track"><i style="width:${r.v ?? 0}%;background:${color(r.v)}"></i>${r.pv != null ? `<b style="left:calc(${r.pv}% - 1px)"></b>` : ""}</div></div>`).join("")}</div>
+      <label class="f" style="margin-top:14px">Observaciones de la semana<textarea data-f="wnota" data-k="${wk}">${esc(wnote)}</textarea></label></section>
+  </div>
+  <section class="card"><h2>Progresión de cargas</h2>${names.length ? `<select data-f="exsel" aria-label="Ejercicio" style="max-width:420px;margin-bottom:10px">${names.map(n => `<option ${n === exSel ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><div class="fig" id="fkg"><svg></svg></div>` : '<p class="empty">Anota los kg en el entreno de cada día y aquí verás cómo suben.</p>'}</section>
+  <section class="card"><h2>Objetivos</h2><div class="objs">${st.cfg.objetivos.map(o => { const h = st.cfg.habitos.find(h => h.id === o.check), x = h ? objStats(h.id) : null;
+    return `<div class="obj"><b>${esc(o.t)}</b>${o.hito ? `<div class="hint">Próximo hito: ${esc(o.hito)}</div>` : ""}
+    ${x ? `<div class="ost"><span><span class="num">${x.mes}</span> días este mes</span><span><span class="num">${x.racha}</span> de racha</span><span><span class="num">${x.total}</span> en total</span></div><div class="hint">Según «${esc(h.n)}»</div>` : '<div class="hint">Vincula un check en Ajustes para ver su seguimiento.</div>'}</div>`; }).join("") || '<p class="empty">Añade objetivos en Ajustes.</p>'}</div></section>`;
+}
+function objStats(hid){
+  const td = today(), m = td.slice(0, 7); let mes = 0, total = 0, racha = 0;
+  for (const days of Object.values(st.meses)) for (const [ds, r] of Object.entries(days)) if (ds <= td && r.h && r.h[hid]) { total++; if (ds.startsWith(m)) mes++; }
+  let d = td; const on = ds => { const r = getDay(ds, false); return !!(r && r.h && r.h[hid]); };
+  if (!on(d)) d = addD(d, -1); while (on(d)) { racha++; d = addD(d, -1); }
+  return {mes, total, racha};
+}
+function exNames(){
+  const set = new Set();
+  for (const m of Object.values(st.meses)) for (const [ds, r] of Object.entries(m)) {
+    const list = st.cfg.entreno[DOW[parse(ds).getDay()]] || [];
+    for (const x of list) if (r.e && r.e[x.id] && r.e[x.id].kg) set.add(x.n);
+  }
+  return [...set].sort();
+}
+function kgSeries(name){
+  const pts = [];
+  for (const m of Object.values(st.meses)) for (const [ds, r] of Object.entries(m)) {
+    const list = st.cfg.entreno[DOW[parse(ds).getDay()]] || [];
+    for (const x of list) if (x.n === name && r.e && r.e[x.id] && r.e[x.id].kg) pts.push([ds, +r.e[x.id].kg]);
+  }
+  return pts.sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
+function lineChart(svg, labels, series, max, unit){
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+    const narrow = W < 520, L = 38, R = 14, T = 14, B = 28, iw = W - L - R, ih = H - T - B, n = labels.length;
+    const x = i => L + (n <= 1 ? iw / 2 : i * iw / (n - 1)), y = v => T + ih - v / max * ih;
+    let h = "";
+    for (const g of [0, .5, 1]) { const v = Math.round(max * g); h += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}${esc(unit)}</text>`; }
+    const step = Math.max(1, Math.ceil(n / (narrow ? 4 : 8)));
+    labels.forEach((l, i) => { if (i % step === 0 || i === n - 1) h += `<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mut)">${esc(l)}</text>`; });
+    for (const s of series) {
+      let d = "", pen = false;
+      s.v.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1); pen = true; });
+      h += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w || 2.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      s.v.forEach((v, i) => { if (v != null) h += `<circle cx="${x(i)}" cy="${y(v)}" r="${s.w ? 2.5 : 3.5}" fill="${s.c}"><title>${esc(labels[i])}: ${v}${esc(unit)}</title></circle>`; });
+    }
+    svg.innerHTML = h;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(svg); observers.push(ro);
+}
+function drawCharts(){
+  const td = today(), days = [...Array(30)].map((_, i) => addD(td, i - 29));
+  const s1 = $("#f30 svg"); if (s1) lineChart(s1, days.map(d => `${parse(d).getDate()}/${parse(d).getMonth()+1}`), [{v: days.map(pct), c: "var(--acc)"}], 100, "%");
+  const s2 = $("#fkg svg"); if (s2 && exSel) { const pts = kgSeries(exSel); const mx = Math.max(10, ...pts.map(p => p[1])); lineChart(s2, pts.map(p => `${parse(p[0]).getDate()}/${parse(p[0]).getMonth()+1}`), [{v: pts.map(p => p[1]), c: "var(--acc)"}], Math.ceil(mx * 1.15 / 5) * 5, " kg"); }
+}
+let entDay = "Lunes";
+function vAjustes(){
+  const A = st.cfg.ajustes, ex = st.cfg.entreno[entDay] || [];
+  let desk = "";
+  if (DESK.d && DESK.d.notification) desk = DESK.notify && DESK.tray ? "<p class='hint'>Notificaciones del sistema y barra de menús activadas.</p>" : `<button class="btn pri" data-act="deskperm">Activar notificaciones del sistema</button> ${DESK.d ? '<button class="btn" data-act="deskmanage">Permisos</button>' : ""}`;
+  else if (DESK.install === "available") desk = `<button class="btn pri" data-act="install">Instalar como app de escritorio</button><p class="hint">Instalada, la app avisa con notificaciones del sistema y sigue sonando desde la barra de menús aunque cierres la ventana.</p>`;
+  else if (NATIVE) desk = `${NAT.perm !== "granted" ? '<p class="hint"><b>Las notificaciones están desactivadas</b>: sin ellas no te llegará ningún aviso.</p><button class="btn pri" data-act="nat-perm">Permitir notificaciones</button>' : `<p class="hint">${NAT.count} avisos programados en el móvil. Llegan como notificación aunque la app esté cerrada, y se vuelven a programar solos si reinicias.</p>`}
+    ${NAT.exact !== "granted" ? '<p class="hint"><b>Los avisos pueden llegar con unos minutos de retraso</b> porque el permiso «Alarmas y recordatorios» está desactivado (Android lo llama así aunque sean avisos normales).</p><button class="btn" data-act="nat-exact">Activar avisos puntuales</button>' : ""}
+    ${NAT.err ? `<p class="hint">Error: ${esc(NAT.err)}</p>` : ""}<p class="hint" id="natMsg"></p>
+    <p class="hint">Si tu móvil es Xiaomi, Samsung, Huawei u Oppo: Ajustes del móvil → Apps → Mi Rutina → Batería → «Sin restricciones», para que el sistema no retrase los avisos.</p>`;
+  else desk = `<p class="hint">Las alarmas suenan mientras esta página está abierta. Para avisos del sistema, ábrela en la app de escritorio de Claude e instálala como app.</p>`;
+  return `<div class="top"><div><h1>Ajustes</h1><p class="sub">Todo se guarda solo. ${NATIVE ? "Tus datos se guardan en este móvil; haz de vez en cuando una copia (abajo)." : S.mode === "db" ? "Tus datos viven en tu cuenta y se ven en todos tus dispositivos." : "Ahora se guarda en este navegador."}</p></div></div>
+  <section class="card"><h2>Avisos</h2><div class="set">
+    <label class="f">Aviso previo<select data-f="aviso">${[0,5,10,15].map(v => `<option value="${v}" ${A.aviso === v ? "selected" : ""}>${v ? v + " min antes" : "Sin aviso previo"}</option>`).join("")}</select></label>
+    <label class="f">Recordatorio diario de checks<input type="time" data-f="rec" value="${esc(A.recordatorio || "")}"></label>
+    ${NATIVE ? "" : `<label class="f">Volumen<input type="range" min="0.1" max="1" step="0.1" data-f="vol" value="${A.volumen}" style="accent-color:var(--acc);min-height:44px"></label>`}
+    <label class="f">Cómo te avisa<select data-f="modo">${[["sonido","Mensaje con sonido y vibración"],["vibracion","Mensaje con vibración"],["mensaje","Solo mensaje"]].map(([v, t]) => `<option value="${v}" ${modo() === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+  </div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="test">Probar aviso</button></div><div style="margin-top:12px">${desk}</div></section>
+  <section class="card"><h2>Horario</h2><p class="hint">La campana activa un aviso al empezar cada bloque. Puedes elegir qué check se marca al tocar ese aviso.</p><div class="ed">${sortH().map(b => `<div class="edr h">
+    <input type="time" data-f="h-ini" data-id="${esc(b.id)}" value="${esc(b.ini)}" aria-label="Inicio"><input type="time" data-f="h-fin" data-id="${esc(b.id)}" value="${esc(b.fin)}" aria-label="Fin">
+    <input type="text" class="wide" data-f="h-act" data-id="${esc(b.id)}" value="${esc(b.act)}" aria-label="Actividad">
+    <select data-f="h-chk" data-id="${esc(b.id)}" aria-label="Check que marca el aviso"><option value="">Al tocar el aviso: solo abrir</option>${st.cfg.habitos.map(h => `<option value="${esc(h.id)}" ${b.check === h.id ? "selected" : ""}>Marca: ${esc(h.n)}</option>`).join("")}</select>
+    <label class="tog"><input type="checkbox" data-f="h-al" data-id="${esc(b.id)}" ${b.alarma ? "checked" : ""}>Aviso</label>
+    <button class="btn ico del" data-act="h-del" data-id="${esc(b.id)}" aria-label="Borrar bloque">✕</button></div>`).join("")}</div>
+    <button class="btn" data-act="h-add" style="margin-top:10px">Añadir bloque</button></section>
+  <section class="card"><h2>Checks diarios</h2><div class="ed">${st.cfg.habitos.map(h => `<div class="edr s"><input type="text" data-f="hb" data-id="${esc(h.id)}" value="${esc(h.n)}" aria-label="Check"><button class="btn ico del" data-act="hb-del" data-id="${esc(h.id)}" aria-label="Borrar check">✕</button></div>`).join("")}</div>
+    <button class="btn" data-act="hb-add" style="margin-top:10px">Añadir check</button></section>
+  <section class="card"><h2>Entreno por día</h2><div class="seg">${DOW.slice(1).concat("Domingo").map(d => `<button class="btn sm ${d === entDay ? "pri" : ""}" data-act="entday" data-d="${d}">${d}</button>`).join("")}</div>
+    <div class="ed">${ex.map(x => `<div class="edr e"><input type="text" class="wide" data-f="ex-n" data-id="${esc(x.id)}" value="${esc(x.n)}" aria-label="Ejercicio"><input type="text" data-f="ex-s" data-id="${esc(x.id)}" value="${esc(x.s)}" aria-label="Series y reps"><input type="text" class="wide" data-f="ex-v" data-id="${esc(x.id)}" value="${esc(x.v || "")}" placeholder="${VID[x.n] ? "Vídeo de tu Notion (pega otro enlace para cambiarlo)" : "Enlace a un vídeo (opcional)"}" aria-label="Enlace del vídeo"><button class="btn ico del" data-act="ex-del" data-id="${esc(x.id)}" aria-label="Borrar ejercicio">✕</button></div>`).join("") || '<p class="empty">Sin ejercicios: día de descanso.</p>'}</div>
+    <button class="btn" data-act="ex-add" style="margin-top:10px">Añadir ejercicio</button></section>
+  <section class="card"><h2>Objetivos</h2><p class="hint">Cada objetivo se sigue con uno de tus checks: verás los días que lo cumples y tu racha. El hito es opcional, para apuntar el siguiente paso.</p><div class="ed">${st.cfg.objetivos.map(o => `<div class="edr o"><input type="text" class="wide" data-f="o-t" data-id="${esc(o.id)}" value="${esc(o.t)}" aria-label="Objetivo">
+    <select data-f="o-c" data-id="${esc(o.id)}" aria-label="Check vinculado"><option value="">Sin check vinculado</option>${st.cfg.habitos.map(h => `<option value="${esc(h.id)}" ${o.check === h.id ? "selected" : ""}>${esc(h.n)}</option>`).join("")}</select>
+    <input type="text" data-f="o-h" data-id="${esc(o.id)}" value="${esc(o.hito || "")}" placeholder="Próximo hito (opcional)" aria-label="Próximo hito"><button class="btn ico del" data-act="o-del" data-id="${esc(o.id)}" aria-label="Borrar objetivo">✕</button></div>`).join("")}</div>
+    <button class="btn" data-act="o-add" style="margin-top:10px">Añadir objetivo</button></section>
+  <section class="card"><h2>Datos de prueba</h2><p class="hint">Rellena los últimos 60 días con datos inventados (checks y entrenos con kg que van subiendo) para ver el calendario y los gráficos completos. Los días en los que ya registraste algo no se tocan, y al borrar solo desaparecen los días de prueba que no hayas tocado.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="demo">Rellenar 60 días de prueba</button>${demoDays().length ? `<button class="btn del" data-act="demo-del">Borrar los ${demoDays().length} días de prueba</button>` : ""}</div><p class="hint" id="demoMsg"></p></section>
+  <section class="card"><h2>Copia de seguridad</h2><p class="hint">Copia todos tus datos como texto, o pega una copia para restaurarla. Las fotos del cuaderno no van en la copia: se quedan en el ${NATIVE ? "móvil" : "dispositivo"}.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="copy">Copiar mis datos</button><button class="btn" data-act="import">Restaurar desde el texto pegado</button></div>
+    <textarea id="imp" placeholder="Pega aquí una copia…" style="margin-top:10px" aria-label="Copia para restaurar"></textarea><p class="hint" id="impMsg"></p></section>`;
+}
+
+/* tocar un aviso: el bloque queda marcado como hecho hoy */
+function markFromAviso(blockId){
+  const td = today(); sel = td;
+  const b = st.cfg.horario.find(b => b.id === blockId), h = b && st.cfg.habitos.find(h => h.id === b.check);
+  if (h) { const r = getDay(td, true); r.h[h.id] = true; delete r.demo; markDay(td); }
+  if (location.hash !== "#dia") location.hash = "dia"; else render();
+}
+
+/* ---------- datos de prueba ---------- */
+function demoDays(){ const out = []; for (const m of Object.values(st.meses)) for (const [ds, r] of Object.entries(m)) if (r.demo) out.push(ds); return out; }
+const DEMO_DAYS = 60;
+function demoKg(name){
+  const n = name.toLowerCase();
+  if (/peso muerto/.test(n)) return 30; if (/sentadilla|zancada/.test(n)) return 24; if (/press militar/.test(n)) return 16;
+  if (/press/.test(n)) return 20; if (/remo/.test(n)) return 18; if (/curl/.test(n)) return 8; if (/extensi/.test(n)) return 8;
+  if (/elevaciones laterales/.test(n)) return 5; if (/gemelos/.test(n)) return 16; if (/puente/.test(n)) return 20; return null;
+}
+function fillDemo(){
+  let seed = 0x9e3779b9; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const P = [.8, .65, .85, .6, .85, .55, .78, .5, .62];
+  const start = addD(today(), -(DEMO_DAYS - 1)); let n = 0, k = 0;
+  for (let ds = start; ds <= today(); ds = addD(ds, 1), k++) {
+    const ex = getDay(ds, false);
+    if (ex && (Object.keys(ex.h).length || Object.keys(ex.e).length || ex.nota || (ex.comida && ex.comida.length))) continue;
+    const r = getDay(ds, true), trend = -0.12 + 0.24 * k / (DEMO_DAYS - 1), dn = DOW[parse(ds).getDay()], list = st.cfg.entreno[dn] || [];
+    const isToday = ds === today();
+    let trained = false;
+    st.cfg.habitos.forEach((h, i) => {
+      let p = P[i % P.length] + trend;
+      if (/ejercicio|entreno/i.test(h.n)) { p = list.length ? .8 + trend / 2 : .1; trained = rnd() < p; r.h[h.id] = trained; return; }
+      r.h[h.id] = rnd() < p;
+    });
+    if (trained && !isToday) list.forEach(x => {
+      if (rnd() > .9) return; const base = demoKg(x.n);
+      r.e[x.id] = {h: true}; if (base != null) r.e[x.id].kg = base + 2.5 * Math.floor(k / 14) + (rnd() < .2 ? -2.5 : 0);
+    });
+    r.demo = true; markDay(ds); n++;
+  }
+  return n;
+}
+function clearDemo(){
+  for (const [m, days] of Object.entries(st.meses)) for (const [ds, r] of Object.entries(days)) if (r.demo) {
+    delete days[ds];
+    mark("m-" + m);
+  }
+}
+
+/* ---------- eventos ---------- */
+const findIn = (arr, id) => arr.find(x => x.id === id);
+document.addEventListener("click", ev => { const n = ev.target.closest("nav a"); if (n && n.dataset.v === "recetas") { recSel = null; if (view === "recetas") render(); } }, true);
+document.addEventListener("click", async ev => {
+  const t = ev.target.closest("[data-act]"); if (!t) return;
+  const a = t.dataset.act, id = t.dataset.id;
+  if (a === "hab" || a === "ex") {
+    const r = getDay(sel, true); delete r.demo;
+    if (a === "hab") r.h[id] = !r.h[id];
+    if (a === "ex") { r.e[id] ||= {}; r.e[id].h = !r.e[id].h; }
+    try { navigator.vibrate && navigator.vibrate(8); } catch(e){}
+    markDay(sel); return render();
+  }
+  if (a === "csub") { guardarCamposReceta(); csub = t.dataset.v; if (csub !== "recetas") recSel = null; if (location.hash !== "#recetas") location.hash = "recetas"; else render(); window.scrollTo(0, 0); return; }
+  if (a === "c-new") { cEdit = {v: 0}; cDel = ""; cPick = false; render(); window.scrollTo(0, 0); return; }
+  if (a === "c-pick-on") { if (cEdit) { const n = $("#cn"); if (n) cEdit.n = n.value; } cPick = true; cpq = ""; render(); const q = $("#cp-q"); if (q) q.focus(); return; }
+  if (a === "c-pick-off") { cPick = false; render(); return; }
+  if (a === "c-pick") { const r = findRec(id); if (r && cEdit) { cEdit.rid = r.id; cEdit.n = r.n; } cPick = false; render(); return; }
+  if (a === "c-norec") { if (cEdit) { cEdit.rid = null; } render(); return; }
+  if (a === "c-mkrec") { const e = cEdit; if (!e) return; const n = $("#cn"); rEdit = {n: (n ? n.value : e.n) || e.n || "", tipo: "Comida", dif: "Fácil", min: "", items: [], pasos: "", fromEntry: e.id}; cEdit = null; csub = "recetas"; recSel = null; render(); window.scrollTo(0, 0); return; }
+  if (a === "re-new") { rEdit = {n: "", tipo: "Comida", dif: "Fácil", min: "", items: [], pasos: ""}; rDel = ""; riq = ""; render(); window.scrollTo(0, 0); return; }
+  if (a === "re-edit") { const r = findRec(id); if (r && r.mine) { rEdit = {id: r.id, n: r.n, tipo: r.tipo, dif: r.dif, min: r.min || "", items: (r.items || []).map(x => ({...x})), pasos: r.pasos.join("\n"), kMan: r.kMan || "", pMan: r.pMan || ""}; rDel = ""; riq = ""; recSel = null; render(); window.scrollTo(0, 0); } return; }
+  if (a === "ri-add") { guardarCamposReceta(); const al = ALIMENTOS.find(x => x.id === id); if (al && rEdit) rEdit.items.push({a: al.id, g: al.g}); riq = ""; render(); return; }
+  if (a === "ri-txt") { guardarCamposReceta(); const v = ($("#ri-t").value || "").trim(); if (v && rEdit) rEdit.items.push({a: null, t: v}); render(); const el = $("#ri-t"); if (el) el.focus(); return; }
+  if (a === "ri-del") { guardarCamposReceta(); if (rEdit) rEdit.items.splice(+t.dataset.i, 1); render(); return; }
+  if (a === "re-cancel") { rEdit = null; rDel = ""; render(); return; }
+  if (a === "re-del") { rDel = rEdit && rEdit.id; render(); return; }
+  if (a === "re-del2") { const id2 = rEdit.id; st.misRecetas = (st.misRecetas || []).filter(x => x.id !== id2); (st.cuaderno || []).forEach(e => { if (e.rid === id2) e.rid = null; }); rEdit = null; rDel = ""; mark("misrecetas"); mark("cuaderno"); render(); snack("Receta borrada"); return; }
+  if (a === "re-save") {
+    guardarCamposReceta(); const e = rEdit; if (!e) return;
+    const n = (e.n || "").trim(); if (!n) { const el = $("#re-n"); if (el) el.focus(); snack("Ponle un nombre a la receta"); return; }
+    const m = macrosItems(e.items), id2 = e.id || "u-" + uid();
+    const rec = {id: id2, mine: true, n, tipo: e.tipo || "Comida", dif: e.dif || "Fácil", min: +e.min || 0, items: e.items, ing: e.items.map(itemTxt),
+      pasos: String(e.pasos || "").split("\n").map(x => x.trim()).filter(Boolean), kMan: +e.kMan || 0, pMan: +e.pMan || 0,
+      kcal: +e.kMan || m.k, prot: Math.round(+e.pMan || m.p)};
+    st.misRecetas ||= []; const i = st.misRecetas.findIndex(x => x.id === id2); if (i >= 0) st.misRecetas[i] = rec; else st.misRecetas.push(rec);
+    if (e.fromEntry) { const en = (st.cuaderno || []).find(x => x.id === e.fromEntry); if (en) { en.rid = id2; en.n = n; mark("cuaderno"); } }
+    rEdit = null; recSel = id2; mark("misrecetas"); render(); window.scrollTo(0, 0); snack("Receta guardada"); return;
+  }
+  if (a === "rec-cuad") { const r = findRec(id); cPick = false; csub = "cuaderno"; cEdit = {n: r ? r.n : "", rid: id, v: 0}; cDel = ""; render(); window.scrollTo(0, 0); return; }
+  if (a === "c-edit") { const e = (st.cuaderno || []).find(x => x.id === id); if (e) { cEdit = {...e}; cDel = ""; cPick = false; render(); window.scrollTo(0, 0); } return; }
+  if (a === "c-rate") { if (cEdit) { cEdit.v = cEdit.v === +t.dataset.v ? 0 : +t.dataset.v; render(); } return; }
+  if (a === "c-cancel") { if (cEdit && cEdit.url) URL.revokeObjectURL(cEdit.url); cEdit = null; cDel = ""; cPick = false; render(); return; }
+  if (a === "c-del") { cDel = cEdit && cEdit.id; render(); return; }
+  if (a === "c-del2") { const id2 = cEdit.id; st.cuaderno = (st.cuaderno || []).filter(x => x.id !== id2); try { await IDB.del(id2); } catch(e){} if (fotoURL.has(id2)) { URL.revokeObjectURL(fotoURL.get(id2)); fotoURL.delete(id2); } cEdit = null; cDel = ""; mark("cuaderno"); render(); snack("Entrada borrada"); return; }
+  if (a === "c-save") {
+    const e = cEdit; if (!e) return; const cn = $("#cn"); if (cn) e.n = cn.value; e.n = (e.n || "").trim() || "Plato sin nombre"; e.c = ($("#cc").value || "").trim();
+    const id2 = e.id || uid(), rec = (e.rid && findRec(e.rid)) || allRec().find(x => x.n === e.n);
+    if (e.blob) { try { await IDB.put(id2, e.blob); if (fotoURL.has(id2)) { URL.revokeObjectURL(fotoURL.get(id2)); fotoURL.delete(id2); } e.foto = true; } catch(err) { snack("No se pudo guardar la foto en este dispositivo"); } }
+    const ent = {id: id2, f: e.f || today(), t: e.t || Date.now(), n: e.n, rid: rec ? rec.id : null, v: e.v || 0, c: e.c, foto: !!e.foto};
+    st.cuaderno ||= []; const i = st.cuaderno.findIndex(x => x.id === id2); if (i >= 0) st.cuaderno[i] = ent; else st.cuaderno.push(ent);
+    if (e.url) URL.revokeObjectURL(e.url); cEdit = null; cDel = ""; mark("cuaderno"); render(); snack("Guardado en el cuaderno"); return;
+  }
+  if (a === "rec-open") { recSel = id; csub = "recetas"; if (location.hash !== "#recetas") location.hash = "recetas"; else render(); window.scrollTo(0, 0); return; }
+  if (a === "rec-back") { recSel = null; render(); return; }
+  if (a === "rec-fil") { recFil = t.dataset.v; document.querySelectorAll('[data-act="rec-fil"]').forEach(b => b.classList.toggle("pri", b === t)); const el = $("#rlist"); if (el) el.innerHTML = recRows(); else render(); return; }
+  if (a === "rec-eat") { const r = findRec(id); if (r) { const d = getDay(today(), true); delete d.demo; (d.comida ||= []).push({n: r.n, k: r.kcal, p: r.prot, rid: r.id}); markDay(today()); snack(`Añadido: ${r.n} · ${r.kcal} kcal · ${r.prot} g`); } return; }
+  if (a === "food-por") { const f = ALIMENTOS.find(x => x.id === id); if (f) addFood(`${f.n} (${f.por})`, f.k * f.g / 100, f.p * f.g / 100); return; }
+  if (a === "food-open") { fopen = fopen === id ? "" : id; const el = $("#falist"); if (el) el.innerHTML = foodRows(); const g = $("#fg-" + id); if (g) g.focus(); return; }
+  if (a === "food-g") { const f = ALIMENTOS.find(x => x.id === id), g = +($("#fg-" + id) || {}).value; if (f && g > 0) { addFood(`${f.n} (${g} ${f.u || "g"})`, f.k * g / 100, f.p * g / 100); fopen = ""; } const el = $("#falist"); if (el) el.innerHTML = foodRows(); return; }
+  if (a === "fcat") { fcat = t.dataset.v; const el = $("#falist"); document.querySelectorAll('[data-act="fcat"]').forEach(b => b.classList.toggle("pri", b === t)); if (el) el.innerHTML = foodRows(); return; }
+  if (a === "rec-dif") { rdif = t.dataset.v; document.querySelectorAll('[data-act="rec-dif"]').forEach(b => b.classList.toggle("pri", b === t)); $("#rlist").innerHTML = recRows(); return; }
+  if (a === "food-del") { const d = getDay(foodDay, false); if (d && d.comida) { d.comida.splice(+t.dataset.i, 1); markDay(foodDay); } render(); return; }
+  if (a === "food-custom") { const n = $("#fn").value.trim(), k = +$("#fk").value, pr = +$("#fp").value || 0; if (!n || !k) { $("#fn").focus(); return; } const d = getDay(foodDay, true); delete d.demo; (d.comida ||= []).push({n, k, p: pr}); markDay(foodDay); render(); return; }
+  if (a === "fd-prev") { foodDay = addD(foodDay, -1); return render(); }
+  if (a === "fd-next") { foodDay = addD(foodDay, 1); return render(); }
+  if (a === "fd-hoy") { foodDay = today(); return render(); }
+  if (a === "prev") { sel = addD(sel, -1); return render(); }
+  if (a === "next") { sel = addD(sel, 1); return render(); }
+  if (a === "hoy") { sel = today(); return render(); }
+  if (a === "goday") { sel = t.dataset.d; location.hash = "dia"; return; }
+  if (a === "cprev" || a === "cnext") { const d = parse(calM + "-01"); d.setMonth(d.getMonth() + (a === "cprev" ? -1 : 1)); calM = iso(d).slice(0, 7); return render(); }
+  if (a === "choy") { calM = today().slice(0, 7); return render(); }
+  if (a === "wprev") { wkSel = addD(wkSel, -7); return render(); }
+  if (a === "wnext") { wkSel = addD(wkSel, 7); return render(); }
+  if (a === "al-done") { const al = queue[+t.dataset.i || 0]; closeAlarm(t.dataset.i); if (al) markFromAviso(al.block); return; }
+  if (a === "al-close") return closeAlarm(t.dataset.i);
+  if (a === "demo") { const n = fillDemo(); render(); const el = $("#demoMsg"); if (el) el.textContent = n ? `Listo: ${n} días rellenados. Míralos en Calendario y Progreso.` : "Todos esos días ya tenían checks tuyos."; return; }
+  if (a === "demo-del") { clearDemo(); render(); const el = $("#demoMsg"); if (el) el.textContent = "Datos de prueba borrados."; return; }
+  if (a === "test" && NATIVE) { try { await LN.schedule({notifications: [{id: 8999, title: "Aviso de prueba", body: (b => b ? `Tócalo: marcará «${linkedCheck(b.id).n}» en tus checks de hoy` : "Si ves esto, los avisos funcionan")(st.cfg.horario.find(b => linkedCheck(b.id))), channelId: chan(), ...quiet(), smallIcon: "ic_stat_alarm", extra: {block: (st.cfg.horario.find(b => linkedCheck(b.id)) || {}).id || null}, schedule: {at: new Date(Date.now() + 10000), allowWhileIdle: true}}]}); $("#natMsg").textContent = "Llegará en 10 segundos. Bloquea el móvil para comprobarlo y luego tócalo."; } catch(e) { $("#natMsg").textContent = "No se pudo programar: " + (e.message || e); } return; }
+  if (a === "nat-perm") { try { const p = await LN.requestPermissions(); NAT.perm = p.display; await scheduleNative(); } catch(e){} return render(); }
+  if (a === "nat-exact") { try { await LN.changeExactNotificationSetting(); } catch(e){} return; }
+  if (a === "test") { unlockAudio(); const d = new Date(); fire({key: "test" + Date.now(), block: (st.cfg.horario.find(b => linkedCheck(b.id)) || {}).id, title: "Aviso de prueba", time: `${pad(d.getHours())}:${pad(d.getMinutes())}`}); return; }
+  if (a === "install") { try { await DESK.d.install.request(); } catch(e){} return; }
+  if (a === "deskperm") { try { const ps = await DESK.d.permissions.request(["notifications", "menu-bar"]); DESK.notify = ps.notifications === "granted"; DESK.tray = ps["menu-bar"] === "granted"; updateTray(true); } catch(e){} return render(); }
+  if (a === "deskmanage") { try { await DESK.d.permissions.manage(); const ps = await DESK.d.permissions.state(); DESK.notify = ps.notifications === "granted"; DESK.tray = ps["menu-bar"] === "granted"; updateTray(true); } catch(e){} return render(); }
+  const C = st.cfg;
+  if (a === "h-add") { C.horario.push({id: uid(), ini: "12:00", fin: "13:00", act: "Nuevo bloque", alarma: true, check: ""}); }
+  else if (a === "h-del") C.horario = C.horario.filter(x => x.id !== id);
+  else if (a === "hb-add") C.habitos.push({id: uid(), n: "Nuevo check"});
+  else if (a === "hb-del") C.habitos = C.habitos.filter(x => x.id !== id);
+  else if (a === "entday") { entDay = t.dataset.d; return render(); }
+  else if (a === "ex-add") (C.entreno[entDay] ||= []).push({id: uid(), n: "Nuevo ejercicio", s: "3 × 10"});
+  else if (a === "ex-del") C.entreno[entDay] = (C.entreno[entDay] || []).filter(x => x.id !== id);
+  else if (a === "o-add") C.objetivos.push({id: uid(), t: "Nuevo objetivo", check: "", hito: ""});
+  else if (a === "o-del") C.objetivos = C.objetivos.filter(x => x.id !== id);
+  else if (a === "copy") { try { await navigator.clipboard.writeText(JSON.stringify(st)); $("#impMsg").textContent = "Copiado. Guárdalo donde quieras."; } catch(e){ $("#imp").value = JSON.stringify(st); $("#impMsg").textContent = "No se pudo copiar solo: el texto está en la caja, cópialo a mano."; } return; }
+  else if (a === "import") {
+    try { const v = JSON.parse($("#imp").value); if (!v.cfg || !Array.isArray(v.cfg.horario)) throw 0; st = {cfg: v.cfg, semanas: v.semanas || {}, meses: v.meses || {}, cuaderno: v.cuaderno || [], misRecetas: v.misRecetas || []}; if (migrate()) mark("config"); mark("cuaderno"); mark("misrecetas");
+      mark("config"); mark("semanas"); Object.keys(st.meses).forEach(m => mark("m-" + m)); render(); $("#impMsg").textContent = "Copia restaurada."; }
+    catch(e){ $("#impMsg").textContent = "Ese texto no es una copia válida."; } return;
+  } else return;
+  mark("config"); render();
+});
+let inT = null;
+function onField(ev, final){
+  const t = ev.target;
+  if (t.id === "fq") { fq = t.value; $("#falist").innerHTML = foodRows(); return; }
+  if (t.id === "rq") { rq = t.value; $("#rlist").innerHTML = recRows(); return; }
+  if (t.id === "cq") { cq = t.value; $("#clist").innerHTML = cuadRows(); pintarFotos(); return; }
+  if (t.id === "cn" && cEdit) { cEdit.n = t.value; return; }
+  if (t.id === "cp-q") { cpq = t.value; $("#cp-list").innerHTML = pickRows(); return; }
+  if (t.id === "ri-q") { if (final) return; riq = t.value; const q = norm(riq.trim()), res = q ? ALIMENTOS.filter(a => norm(a.n).includes(q)).slice(0, 6) : [];
+    $("#ri-res").innerHTML = res.map(a => `<button class="btn sm" data-act="ri-add" data-id="${a.id}">+ ${esc(a.n)}</button>`).join("") + (q && !res.length ? '<span class="hint">No está en la lista: añádelo abajo como texto.</span>' : ""); return; }
+  if (rEdit && /^(re-|rg-)/.test(t.id)) { guardarCamposReceta(); if (/^rg-/.test(t.id) && final) render(); return; }
+  if (t.id === "cc" && cEdit) { cEdit.c = t.value; return; }
+  if (t.dataset && t.dataset.f === "cfoto") { if (final && t.files && t.files[0] && cEdit) { const cn = $("#cn"); if (cn) cEdit.n = cn.value; const cc = $("#cc"); if (cc) cEdit.c = cc.value; const file = t.files[0]; snack("Preparando la foto…");
+      reducirFoto(file).then(b => { if (!b || !cEdit) return; if (cEdit.url) URL.revokeObjectURL(cEdit.url); cEdit.blob = b; cEdit.url = URL.createObjectURL(b); render(); }).catch(() => snack("No se pudo leer esa foto")); } return; }
+  const f = t.dataset && t.dataset.f; if (!f) return;
+  const id = t.dataset.id, C = st.cfg, v = t.value;
+  if (f === "nota") { const r = getDay(sel, true); delete r.demo; r.nota = v; clearTimeout(inT); inT = setTimeout(() => markDay(sel), 600); return; }
+  if (f === "kg") { const r = getDay(sel, true); delete r.demo; r.e[id] ||= {}; r.e[id].kg = v === "" ? null : +v; clearTimeout(inT); inT = setTimeout(() => markDay(sel), 600); return; }
+  if (f === "wnota") { (st.semanas[t.dataset.k] ||= {}).nota = v; clearTimeout(inT); inT = setTimeout(() => mark("semanas"), 600); return; }
+  if (f === "exsel") { if (final) { exSel = v; render(); } return; }
+  let changed = true;
+  if (f === "aviso") C.ajustes.aviso = +v;
+  else if (f === "rec") C.ajustes.recordatorio = v;
+  else if (f === "vol") C.ajustes.volumen = +v;
+  else if (f === "protkg" || f.startsWith("pf-")) { if (!final) return; const P = C.perfil, num = (x, lo, hi, d) => Math.max(lo, Math.min(hi, +x || d));
+    if (f === "protkg") C.protKg = +v; if (f === "pf-peso") P.peso = num(v, 30, 250, 73); if (f === "pf-altura") P.altura = num(v, 120, 230, 182); if (f === "pf-edad") P.edad = num(v, 14, 99, 25);
+    if (f === "pf-sexo") P.sexo = v; if (f === "pf-act") P.act = +v; if (f === "pf-meta") P.meta = v; mark("config"); render(); return; }
+  else if (f === "modo") { C.ajustes.modo = v; C.ajustes.sonido = v === "sonido"; }
+  else if (f.startsWith("h-")) { const b = findIn(C.horario, id); if (!b) return; if (f === "h-ini") b.ini = v; if (f === "h-fin") b.fin = v; if (f === "h-act") b.act = v; if (f === "h-al") b.alarma = t.checked; if (f === "h-chk") b.check = v; }
+  else if (f === "hb") { const h = findIn(C.habitos, id); if (h) h.n = v; }
+  else if (f === "ex-n" || f === "ex-s" || f === "ex-v") { const x = findIn(C.entreno[entDay] || [], id); if (x) x[{"ex-n": "n", "ex-s": "s", "ex-v": "v"}[f]] = v.trim() && f === "ex-v" && !/^https:\/\//.test(v.trim()) ? "" : v; }
+  else if (f.startsWith("o-")) { const o = findIn(C.objetivos, id); if (!o) return; if (f === "o-t") o.t = v; if (f === "o-c") o.check = v; if (f === "o-h") o.hito = v; }
+  else changed = false;
+  if (changed) { clearTimeout(inT); inT = setTimeout(() => { mark("config"); updateTray(true); }, 600); if (final && (f === "h-ini" || f === "aviso")) render(); }
+}
+document.addEventListener("input", e => onField(e, false));
+document.addEventListener("change", e => onField(e, true));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && queue.length) closeAlarm(0); });
+
+function route(){ const h = location.hash.slice(1); view = ["dia","calendario","progreso","recetas","ajustes"].includes(h) ? h : "dia"; render(); }
+window.addEventListener("hashchange", route);
+
+(async () => {
+  route(); tick(); setInterval(tick, 10000);
+  await load();
+  if (migrate()) mark("config");
+  setSync(S.mode === "db" ? "Guardado en tu cuenta" : "Guardado en este navegador");
+  render(); updateTray(true);
+  LOADED = true; while (pendingTaps.length) markFromAviso(pendingTaps.shift());
+  if (NATIVE) scheduleSoon();
+  if (!audioOK && !NATIVE) $("#sndNote").hidden = false;
+  if (NATIVE) { setSync("Guardado"); nativeInit(); }
+  if (window.claude && claude.use) initDesktop();
+})();
+}
+</script>
+</body>
+</html>

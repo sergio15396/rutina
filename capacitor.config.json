@@ -1,0 +1,10 @@
+{
+  "appId": "com.mirutina.app",
+  "appName": "Mi Rutina",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_alarm", "iconColor": "#2440e6" },
+    "SystemBars": { "insetsHandling": "css" }
+  }
+}
