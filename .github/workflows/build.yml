@@ -36,13 +36,18 @@ jobs:
       - name: Versión y firma fija (para poder actualizar sin perder datos)
         run: |
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
-          mkdir -p ~/.android && cp keystore/debug.keystore ~/.android/debug.keystore
 
       - name: Compilar
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
 
       - name: Preparar APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk MiRutina.apk
+
+      - name: Comprobar que la firma es la de siempre
+        run: |
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs MiRutina.apk | tee firma.txt
+          grep -qi "SHA-256 digest: e305111a24a7e08ae2cb88857ca0ab16d04cd7d1765d6a052d1f03beb1d40017" firma.txt || (echo "La firma no coincide con keystore/debug.keystore" && exit 1)
 
       - uses: actions/upload-artifact@v4
         with:

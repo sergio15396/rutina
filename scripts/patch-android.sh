@@ -13,4 +13,21 @@ grep -q "USE_EXACT_ALARM" "$MAN" || sed -i 's#</manifest>#    <uses-permission a
 # Pantalla de arranque en blanco en lugar del logo de Capacitor
 for f in $(grep -rl "@drawable/splash" "$RES/values" || true); do sed -i 's#@drawable/splash#@android:color/white#g' "$f"; done
 find "$RES" -name "splash.png" -delete || true
+# Firma fija: siempre la misma clave (keystore/debug.keystore del repo), para poder actualizar sin desinstalar
+cat >> android/app/build.gradle <<'GRADLE'
+
+android {
+    signingConfigs {
+        fija {
+            storeFile rootProject.file('../keystore/debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fija }
+    }
+}
+GRADLE
 echo "Proyecto Android ajustado."
