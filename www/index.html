@@ -411,7 +411,7 @@ async function load(){
       if (!snap.empty) {
         const next = {cfg: null, semanas: {}, meses: {}, cuaderno: [], misRecetas: []};
         for (const d of snap.docs) {
-          const v = d.data() || {};
+          const v = JSON.parse(JSON.stringify(d.data() || {}));  // copia editable: lo que devuelve la base de datos es de solo lectura
           if (d.id === "config") next.cfg = v.cfg;
           else if (d.id === "semanas") next.semanas = v.s || {};
           else if (d.id === "cuaderno") next.cuaderno = v.c || [];
